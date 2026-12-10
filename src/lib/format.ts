@@ -1,0 +1,58 @@
+import { parseISODate } from "@/lib/dates";
+
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
+
+/** $1,234.56 — formatter instances are cached because creating them is slow. */
+export function formatCurrency(
+  amount: number,
+  { currency = "USD", signed = false }: { currency?: string; signed?: boolean } = {},
+) {
+  const key = `${currency}:${signed}`;
+  let fmt = currencyFormatters.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      signDisplay: signed ? "exceptZero" : "auto",
+    });
+    currencyFormatters.set(key, fmt);
+  }
+  return fmt.format(amount);
+}
+
+const compactFmt = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** $12.4K — for chart axes. */
+export function formatCompactCurrency(amount: number) {
+  return compactFmt.format(amount);
+}
+
+const percentFmt = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
+
+export function formatPercent(ratio: number) {
+  return percentFmt.format(ratio);
+}
+
+const shortDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const monthFmt = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const monthYearFmt = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "Dec 10" */
+export function formatShortDate(iso: string) {
+  return shortDateFmt.format(parseISODate(iso));
+}
+
+/** "Dec" */
+export function formatMonth(iso: string) {
+  return monthFmt.format(parseISODate(iso));
+}
+
+/** "December 2026" */
+export function formatMonthYear(iso: string) {
+  return monthYearFmt.format(parseISODate(iso));
+}

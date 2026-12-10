@@ -1,0 +1,339 @@
+// Prisma schema for Ledgerly (personal finance tracker).
+// Docs: https://pris.ly/d/prisma-schema
+//
+// Conventions used throughout:
+// - Every financial table has a `userId` column with an index, so every
+//   query can (and must) be scoped to the signed-in user.
+// - Money is stored as DECIMAL(19,4), never floating point. Prisma returns
+//   these as `Prisma.Decimal` objects; convert to strings/numbers only at
+//   the edge when sending data to the browser.
+// - Transaction amounts use the APP sign convention: positive = money in,
+//   negative = money out. (Plaid uses the opposite; we flip it on import.)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Authentication (managed by Better Auth — regenerate with
+// `npx auth generate` if auth plugins change; keep custom relations)
+// ─────────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  // Financial data. `onDelete: Cascade` on each child means deleting a
+  // user removes all of their financial data in one statement.
+  plaidItems        PlaidItem[]
+  financialAccounts FinancialAccount[]
+  transactions      Transaction[]
+  recurringStreams  RecurringStream[]
+  loans             Loan[]
+  balanceSnapshots  BalanceSnapshot[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+/// A login method for a user (email+password, or an OAuth provider).
+/// Not to be confused with `FinancialAccount` (a bank account).
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model RateLimit {
+  id          String @id
+  key         String
+  count       Int
+  lastRequest BigInt
+
+  @@unique([key])
+  @@map("rateLimit")
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Financial data
+// ─────────────────────────────────────────────────────────────────────
+
+enum DataSource {
+  PLAID
+  MANUAL
+}
+
+/// Mirrors Plaid's Item health. LOGIN_REQUIRED means the user must
+/// re-authenticate through Plaid Link "update mode".
+enum ItemStatus {
+  ACTIVE
+  LOGIN_REQUIRED
+  PENDING_EXPIRATION
+  REVOKED
+  ERROR
+}
+
+/// Plaid's top-level account types.
+enum AccountType {
+  DEPOSITORY // checking, savings, money market, CDs
+  CREDIT // credit cards, lines of credit
+  LOAN // auto, student, mortgage, personal
+  INVESTMENT
+  OTHER
+}
+
+/// How a transaction affects cash flow. Transfers between the user's own
+/// accounts (e.g. paying a credit card from checking) are neither income
+/// nor expense — tracking them separately avoids double-counting spending.
+enum TransactionFlow {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+/// Plaid recurring frequencies, plus QUARTERLY for manual entries.
+enum RecurringFrequency {
+  WEEKLY
+  BIWEEKLY
+  SEMI_MONTHLY
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+  UNKNOWN
+}
+
+enum LoanType {
+  AUTO
+  STUDENT
+  MORTGAGE
+  PERSONAL
+  OTHER
+}
+
+/// One connection between a user and one financial institution login.
+model PlaidItem {
+  id                   String     @id @default(cuid())
+  userId               String
+  user                 User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plaidItemId          String     @unique
+  /// AES-256-GCM encrypted. Never sent to the browser, never logged.
+  encryptedAccessToken String
+  institutionId        String?
+  institutionName      String?
+  status               ItemStatus @default(ACTIVE)
+  errorCode            String?
+  /// Cursor for /transactions/sync — lets us fetch only what changed.
+  transactionsCursor   String?
+  consentExpiresAt     DateTime?
+  lastSyncedAt         DateTime?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  accounts FinancialAccount[]
+
+  @@index([userId])
+  @@map("plaid_item")
+}
+
+/// A single bank/credit/loan account. Manual accounts have no PlaidItem.
+model FinancialAccount {
+  id               String      @id @default(cuid())
+  userId           String
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId           String?
+  item             PlaidItem?  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  plaidAccountId   String?     @unique
+  source           DataSource  @default(PLAID)
+  name             String
+  officialName     String?
+  mask             String? // last 4 digits
+  type             AccountType
+  subtype          String? // e.g. "checking", "savings", "credit card", "auto"
+  currentBalance   Decimal?    @db.Decimal(19, 4)
+  availableBalance Decimal?    @db.Decimal(19, 4)
+  creditLimit      Decimal?    @db.Decimal(19, 4)
+  isoCurrencyCode  String      @default("USD")
+  isHidden         Boolean     @default(false)
+  balanceUpdatedAt DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  transactions     Transaction[]
+  recurringStreams RecurringStream[]
+  loan             Loan?
+  balanceSnapshots BalanceSnapshot[]
+
+  @@index([userId])
+  @@index([itemId])
+  @@map("financial_account")
+}
+
+model Transaction {
+  id                   String           @id @default(cuid())
+  userId               String
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId            String
+  account              FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// Unique so re-running a sync can never insert duplicates (we upsert on it).
+  plaidTransactionId   String?          @unique
+  /// When a pending transaction posts, Plaid links the new one to the old.
+  pendingTransactionId String?
+  source               DataSource       @default(PLAID)
+  name                 String // raw description from the bank
+  merchantName         String?
+  /// Positive = money in, negative = money out.
+  amount               Decimal          @db.Decimal(19, 4)
+  isoCurrencyCode      String           @default("USD")
+  date                 DateTime         @db.Date
+  authorizedDate       DateTime?        @db.Date
+  flow                 TransactionFlow
+  /// Plaid personal_finance_category, e.g. FOOD_AND_DRINK / FOOD_AND_DRINK_COFFEE
+  categoryPrimary      String?
+  categoryDetailed     String?
+  /// User override; takes precedence over Plaid's category when set.
+  userCategory         String?
+  isPending            Boolean          @default(false)
+  paymentChannel       String?
+  logoUrl              String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([userId, date(sort: Desc)])
+  @@index([accountId, date(sort: Desc)])
+  @@index([userId, categoryPrimary])
+  @@map("transaction")
+}
+
+/// Recurring income or expense ("stream" in Plaid terminology).
+model RecurringStream {
+  id            String             @id @default(cuid())
+  userId        String
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId     String?
+  account       FinancialAccount?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  plaidStreamId String?            @unique
+  source        DataSource         @default(PLAID)
+  name          String
+  merchantName  String?
+  category      String?
+  isIncome      Boolean
+  /// Always a positive magnitude; `isIncome` gives the direction.
+  averageAmount Decimal            @db.Decimal(19, 4)
+  lastAmount    Decimal?           @db.Decimal(19, 4)
+  frequency     RecurringFrequency
+  firstDate     DateTime?          @db.Date
+  lastDate      DateTime?          @db.Date
+  nextDate      DateTime?          @db.Date
+  isActive      Boolean            @default(true)
+  /// True once the user edits a Plaid-detected stream, so background
+  /// syncs don't overwrite their corrections.
+  userModified  Boolean            @default(false)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([userId, isActive])
+  @@map("recurring_stream")
+}
+
+/// Loan details. Linked to a FinancialAccount when Plaid provides one;
+/// otherwise entered manually.
+model Loan {
+  id                 String            @id @default(cuid())
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId          String?           @unique
+  account            FinancialAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  source             DataSource        @default(MANUAL)
+  name               String
+  lender             String?
+  loanType           LoanType          @default(OTHER)
+  originalPrincipal  Decimal?          @db.Decimal(19, 4)
+  outstandingBalance Decimal           @db.Decimal(19, 4)
+  /// APR as a percentage, e.g. 6.490 for 6.49%
+  interestRate       Decimal?          @db.Decimal(7, 4)
+  monthlyPayment     Decimal?          @db.Decimal(19, 4)
+  nextPaymentDate    DateTime?         @db.Date
+  originationDate    DateTime?         @db.Date
+  maturityDate       DateTime?         @db.Date
+  termMonths         Int?
+  lastPaymentAmount  Decimal?          @db.Decimal(19, 4)
+  lastPaymentDate    DateTime?         @db.Date
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([userId])
+  @@map("loan")
+}
+
+/// One balance reading per account per day. Plaid only returns *current*
+/// balances, so to chart balances and net worth over time we have to
+/// record our own history from the day an account is connected.
+model BalanceSnapshot {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId        String
+  account          FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  date             DateTime         @db.Date
+  currentBalance   Decimal          @db.Decimal(19, 4)
+  availableBalance Decimal?         @db.Decimal(19, 4)
+  createdAt        DateTime         @default(now())
+
+  @@unique([accountId, date])
+  @@index([userId, date])
+  @@map("balance_snapshot")
+}
