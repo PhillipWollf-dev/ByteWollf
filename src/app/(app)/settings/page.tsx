@@ -56,8 +56,8 @@ export default async function SettingsPage() {
         <CardContent className="flex flex-col gap-4">
           <RevokeOtherSessionsButton />
           <p className="text-xs text-muted-foreground">
-            Two-factor authentication and passkeys, connected-institution management and account deletion are added
-            in later phases.
+            Manage connected banks on the Accounts page. Two-factor authentication, passkeys and account deletion are
+            added in later phases.
           </p>
         </CardContent>
       </Card>

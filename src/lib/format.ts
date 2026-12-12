@@ -56,3 +56,12 @@ export function formatMonth(iso: string) {
 export function formatMonthYear(iso: string) {
   return monthYearFmt.format(parseISODate(iso));
 }
+
+const ACRONYMS: Record<string, string> = { cd: "CD", hsa: "HSA", ira: "IRA", "401k": "401(k)", "403b": "403(b)", "529": "529 plan", roth: "Roth IRA" };
+
+/** Plaid subtypes come lowercase ("money market", "hsa"); make them readable. */
+export function formatAccountSubtype(subtype: string) {
+  const known = ACRONYMS[subtype.toLowerCase()];
+  if (known) return known;
+  return subtype.replace(/\b\w/g, (c) => c.toUpperCase());
+}

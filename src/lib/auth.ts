@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { APP_NAME } from "@/lib/app-config";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -17,7 +18,7 @@ import { env } from "@/lib/env";
  * - Passwords are hashed with scrypt by Better Auth; we never see them.
  */
 export const auth = betterAuth({
-  appName: "Ledgerly",
+  appName: APP_NAME,
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),

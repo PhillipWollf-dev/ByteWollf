@@ -1,24 +1,88 @@
 import type { Metadata } from "next";
-import { Landmark } from "lucide-react";
-import { ComingSoon } from "@/components/coming-soon";
+import { Landmark, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ConnectBankButton } from "@/components/accounts/connect-bank-button";
+import { InstitutionCard } from "@/components/accounts/institution-card";
+import { Card, CardContent } from "@/components/ui/card";
+import { env } from "@/lib/env";
+import { missingPlaidConfig } from "@/lib/plaid/client";
+import { getConnections } from "@/lib/plaid/items";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Accounts" };
 
 export default async function AccountsPage() {
-  await requireUser();
+  const user = await requireUser();
+  const missing = missingPlaidConfig();
+  const connections = await getConnections(user.id);
+  const canConnect = missing.length === 0;
+
   return (
-    <ComingSoon
-      icon={Landmark}
-      title="Accounts"
-      description="Every connected bank, card and loan account in one place."
-      phase="Phases 3–4 (Plaid integration)"
-      bullets={[
-        "Connect institutions securely with Plaid Link",
-        "Current and available balances, refreshed automatically",
-        "Accounts grouped by institution and type",
-        "Disconnect an institution at any time",
-      ]}
-    />
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Accounts</h2>
+          <p className="text-sm text-muted-foreground">Your connected banks, cards and loans.</p>
+        </div>
+        {canConnect && connections.length > 0 && <ConnectBankButton />}
+      </div>
+
+      {!canConnect && (
+        <div className="flex items-start gap-3 rounded-xl border border-expense/40 bg-expense/8 px-4 py-3 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-negative" aria-hidden />
+          <div>
+            <p className="font-medium">Bank connections aren’t set up yet.</p>
+            <p className="text-muted-foreground">
+              Add these to your <code className="rounded bg-muted px-1">.env</code> file and restart the app:{" "}
+              {missing.map((m, i) => (
+                <span key={m}>
+                  <code className="rounded bg-muted px-1">{m}</code>
+                  {i < missing.length - 1 ? ", " : ""}
+                </span>
+              ))}
+              . See <code className="rounded bg-muted px-1">docs/phase-3-guide.md</code>.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {canConnect && env.PLAID_ENV === "sandbox" && (
+        <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <p>
+            <span className="font-medium">Sandbox mode — test banks only.</span>{" "}
+            <span className="text-muted-foreground">
+              Pick any bank (e.g. “First Platypus Bank”) and sign in with username{" "}
+              <code className="rounded bg-muted px-1">user_good</code> and password{" "}
+              <code className="rounded bg-muted px-1">pass_good</code>. If asked for a code, use{" "}
+              <code className="rounded bg-muted px-1">1234</code>.
+            </span>
+          </p>
+        </div>
+      )}
+
+      {connections.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-xl bg-primary/12 text-primary">
+              <Landmark className="size-6" aria-hidden />
+            </span>
+            <div className="max-w-md">
+              <p className="font-medium">No accounts connected yet</p>
+              <p className="text-sm text-muted-foreground">
+                Connect your bank through Plaid. You sign in on Plaid’s secure window; this app never sees or
+                stores your bank password.
+              </p>
+            </div>
+            {canConnect && <ConnectBankButton size="lg" />}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {connections.map((connection) => (
+            <InstitutionCard key={connection.id} connection={connection} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

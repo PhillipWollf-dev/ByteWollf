@@ -1,0 +1,69 @@
+import "server-only";
+import { PlaidError, PlaidTimeoutError } from "plaid";
+import { PlaidNotConfiguredError } from "@/lib/plaid/client";
+
+/**
+ * Turns any error from a Plaid call into (a) a safe log line and (b) a
+ * message we can show the user.
+ *
+ * Security: we log ONLY Plaid's error code, type and request id. Never log
+ * whole error objects from API calls — they can contain request details,
+ * and an access token in a log file is as good as a stolen password.
+ */
+
+export interface PlaidFailure {
+  code: string;
+  userMessage: string;
+}
+
+/** Plaid error codes we expect and can explain. https://plaid.com/docs/errors/ */
+const FRIENDLY: Record<string, string> = {
+  ITEM_LOGIN_REQUIRED: "Your bank needs you to sign in again to keep this connection working.",
+  INVALID_CREDENTIALS: "The bank username or password was incorrect.",
+  INSTITUTION_DOWN: "This bank isn't responding right now. Please try again later.",
+  INSTITUTION_NOT_RESPONDING: "This bank isn't responding right now. Please try again later.",
+  INSTITUTION_NOT_AVAILABLE: "This bank isn't available right now. Please try again later.",
+  INSTITUTION_NO_LONGER_SUPPORTED: "This bank is no longer supported.",
+  PRODUCTS_NOT_SUPPORTED: "This bank doesn't support the data this app needs.",
+  NO_ACCOUNTS: "No supported accounts were found at this bank.",
+  RATE_LIMIT_EXCEEDED: "Too many requests to the bank. Please wait a minute and try again.",
+  INVALID_PUBLIC_TOKEN: "The bank connection expired before it finished. Please try connecting again.",
+  INVALID_API_KEYS: "The app's Plaid keys are invalid. Check PLAID_CLIENT_ID, PLAID_SECRET and PLAID_ENV.",
+  ITEM_NOT_FOUND: "This connection no longer exists at Plaid.",
+};
+
+export function plaidErrorCode(error: unknown): string | undefined {
+  if (error instanceof PlaidError) {
+    const body = error.body as { error_code?: unknown } | undefined;
+    return typeof body?.error_code === "string" ? body.error_code : undefined;
+  }
+  return undefined;
+}
+
+export function toPlaidFailure(error: unknown, context: string): PlaidFailure {
+  if (error instanceof PlaidNotConfiguredError) {
+    console.error(`[plaid] ${context}: ${error.message}`);
+    return { code: "NOT_CONFIGURED", userMessage: "Bank connections aren't set up yet. " + error.message };
+  }
+
+  if (error instanceof PlaidTimeoutError) {
+    console.error(`[plaid] ${context}: timeout`);
+    return { code: "TIMEOUT", userMessage: "The bank took too long to respond. Please try again." };
+  }
+
+  if (error instanceof PlaidError) {
+    const body = (error.body ?? {}) as { error_code?: string; error_type?: string; display_message?: string | null };
+    const code = body.error_code ?? `HTTP_${error.statusCode ?? "UNKNOWN"}`;
+    console.error(
+      `[plaid] ${context}: ${body.error_type ?? "ERROR"}/${code} status=${error.statusCode ?? "?"} request_id=${error.requestId ?? "?"}`,
+    );
+    return {
+      code,
+      userMessage: FRIENDLY[code] ?? body.display_message ?? "Something went wrong talking to your bank. Please try again.",
+    };
+  }
+
+  // Not a Plaid error (e.g. database). Log the message only.
+  console.error(`[plaid] ${context}: ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown error"}`);
+  return { code: "INTERNAL", userMessage: "Something went wrong. Please try again." };
+}

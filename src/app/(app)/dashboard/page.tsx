@@ -50,7 +50,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <p>
             <span className="font-medium">You’re viewing sample data.</span>{" "}
             <span className="text-muted-foreground">
-              Connect a bank account (coming in Phase 3) to replace it with your real balances and transactions.
+              Connect your banks on the Accounts page. The dashboard switches to your real balances and transactions in the next update.
             </span>
           </p>
         </div>

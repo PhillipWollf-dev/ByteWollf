@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { APP_NAME } from "@/lib/app-config";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,8 +18,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Ledgerly",
-    template: "%s · Ledgerly",
+    default: APP_NAME,
+    template: `%s · ${APP_NAME}`,
   },
   description: "Personal finance tracker: balances, spending, recurring bills and debt in one place.",
 };

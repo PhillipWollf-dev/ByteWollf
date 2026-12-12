@@ -49,7 +49,7 @@ export function AppSidebar({ user }: Props) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 py-4 group-data-[collapsible=icon]:px-2">
-        <Link href="/dashboard" aria-label="Ledgerly home">
+        <Link href="/dashboard" aria-label="Home">
           <BrandMark className="group-data-[collapsible=icon]:[&>span]:hidden" />
         </Link>
       </SidebarHeader>
