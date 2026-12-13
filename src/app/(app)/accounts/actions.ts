@@ -2,8 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { setAccountHidden } from "@/lib/finance/accounts";
 import { toPlaidFailure } from "@/lib/plaid/errors";
-import { connectItem, createLinkToken, disconnectItem, DuplicateConnectionError } from "@/lib/plaid/items";
+import {
+  connectItem,
+  createLinkToken,
+  createUpdateLinkToken,
+  disconnectItem,
+  DuplicateConnectionError,
+} from "@/lib/plaid/items";
+import { refreshAllItems, refreshItem, type RefreshAllSummary } from "@/lib/plaid/sync";
 import { requireUser } from "@/lib/session";
 
 /**
@@ -53,6 +61,11 @@ export async function exchangePublicTokenAction(
 
 const itemIdSchema = z.cuid();
 
+function revalidateMoneyPages() {
+  revalidatePath("/accounts");
+  revalidatePath("/dashboard");
+}
+
 export async function disconnectItemAction(itemId: string): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = itemIdSchema.safeParse(itemId);
@@ -67,4 +80,86 @@ export async function disconnectItemAction(itemId: string): Promise<ActionResult
   } catch (error) {
     return { ok: false, error: toPlaidFailure(error, "disconnect").userMessage };
   }
+}
+
+// ── Phase 4: sync, reconnect, hide ────────────────────────────────────
+
+export async function refreshItemAction(
+  itemId: string,
+): Promise<ActionResult<{ skipped: boolean; added: number; closed: number }>> {
+  const user = await requireUser();
+  const parsed = itemIdSchema.safeParse(itemId);
+  if (!parsed.success) return { ok: false, error: "Connection not found." };
+
+  try {
+    const result = await refreshItem(user.id, parsed.data);
+    if (result.outcome === "not_found") return { ok: false, error: "Connection not found." };
+    revalidateMoneyPages();
+    if (result.outcome === "skipped") return { ok: true, data: { skipped: true, added: 0, closed: 0 } };
+    return { ok: true, data: { skipped: false, added: result.added, closed: result.closed } };
+  } catch (error) {
+    // The status (e.g. "sign-in required") was saved before the error was
+    // thrown, so re-render the page to show it.
+    revalidateMoneyPages();
+    return { ok: false, error: toPlaidFailure(error, "refresh").userMessage };
+  }
+}
+
+export async function refreshAllAction(): Promise<ActionResult<RefreshAllSummary>> {
+  const user = await requireUser();
+  const summary = await refreshAllItems(user.id);
+  revalidateMoneyPages();
+  return { ok: true, data: summary };
+}
+
+/** Link token for "Reconnect" (Plaid Link update mode). */
+export async function createUpdateLinkTokenAction(itemId: string): Promise<ActionResult<{ linkToken: string }>> {
+  const user = await requireUser();
+  const parsed = itemIdSchema.safeParse(itemId);
+  if (!parsed.success) return { ok: false, error: "Connection not found." };
+
+  try {
+    const linkToken = await createUpdateLinkToken(user.id, parsed.data);
+    if (!linkToken) return { ok: false, error: "Connection not found." };
+    return { ok: true, data: { linkToken } };
+  } catch (error) {
+    return { ok: false, error: toPlaidFailure(error, "update link token").userMessage };
+  }
+}
+
+/**
+ * Called after the user finishes Link in update mode. Nothing to exchange:
+ * the existing access token works again. We refresh immediately so the
+ * status flips back to healthy and balances are current.
+ */
+export async function completeReconnectAction(itemId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  const parsed = itemIdSchema.safeParse(itemId);
+  if (!parsed.success) return { ok: false, error: "Connection not found." };
+
+  try {
+    const result = await refreshItem(user.id, parsed.data, { force: true });
+    if (result.outcome === "not_found") return { ok: false, error: "Connection not found." };
+    revalidateMoneyPages();
+    if (result.outcome === "refreshed" && result.status === "LOGIN_REQUIRED") {
+      return { ok: false, error: "The bank still needs you to sign in. Please try reconnecting again." };
+    }
+    return { ok: true, data: undefined };
+  } catch (error) {
+    revalidateMoneyPages();
+    return { ok: false, error: toPlaidFailure(error, "reconnect").userMessage };
+  }
+}
+
+const hideSchema = z.object({ accountId: z.cuid(), hidden: z.boolean() });
+
+export async function setAccountHiddenAction(accountId: string, hidden: boolean): Promise<ActionResult> {
+  const user = await requireUser();
+  const parsed = hideSchema.safeParse({ accountId, hidden });
+  if (!parsed.success) return { ok: false, error: "Account not found." };
+
+  const updated = await setAccountHidden(user.id, parsed.data.accountId, parsed.data.hidden);
+  if (!updated) return { ok: false, error: "Account not found." };
+  revalidateMoneyPages();
+  return { ok: true, data: undefined };
 }

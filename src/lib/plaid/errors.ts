@@ -1,5 +1,6 @@
 import "server-only";
 import { PlaidError, PlaidTimeoutError } from "plaid";
+import type { ItemStatus } from "@/generated/prisma/enums";
 import { PlaidNotConfiguredError } from "@/lib/plaid/client";
 
 /**
@@ -30,7 +31,47 @@ const FRIENDLY: Record<string, string> = {
   INVALID_PUBLIC_TOKEN: "The bank connection expired before it finished. Please try connecting again.",
   INVALID_API_KEYS: "The app's Plaid keys are invalid. Check PLAID_CLIENT_ID, PLAID_SECRET and PLAID_ENV.",
   ITEM_NOT_FOUND: "This connection no longer exists at Plaid.",
+  INVALID_ACCESS_TOKEN: "This connection is no longer valid. Disconnect it and connect the bank again.",
+  ACCESS_NOT_GRANTED: "Access to this bank was not granted. Reconnect it to share your accounts.",
+  ITEM_LOCKED: "Your bank account is locked after too many sign-in attempts. Unlock it with your bank, then reconnect.",
+  USER_SETUP_REQUIRED: "Your bank needs you to finish an action on its website (e.g. accept new terms), then reconnect.",
+  INVALID_MFA: "The verification code was incorrect. Please reconnect and try again.",
+  INVALID_UPDATED_USERNAME: "Your bank username changed. Reconnect with the new one.",
 };
+
+/**
+ * What a Plaid error says about the health of a connection.
+ *  - LOGIN_REQUIRED: the user can fix it themselves with "Reconnect"
+ *    (Plaid Link update mode).
+ *  - REVOKED: the connection is gone at Plaid; the only fix is to
+ *    disconnect and connect the bank again.
+ *  - null: temporary (bank down, rate limit, timeout) — keep the current
+ *    status and just try again later.
+ */
+export function itemStatusForErrorCode(code: string | undefined): ItemStatus | null {
+  switch (code) {
+    case "ITEM_LOGIN_REQUIRED":
+    case "INVALID_CREDENTIALS":
+    case "INVALID_MFA":
+    case "INVALID_UPDATED_USERNAME":
+    case "ITEM_LOCKED":
+    case "USER_SETUP_REQUIRED":
+    case "ACCESS_NOT_GRANTED":
+      return "LOGIN_REQUIRED";
+    case "ITEM_NOT_FOUND":
+    case "INVALID_ACCESS_TOKEN":
+      return "REVOKED";
+    case "INSTITUTION_DOWN":
+    case "INSTITUTION_NOT_RESPONDING":
+    case "INSTITUTION_NOT_AVAILABLE":
+    case "RATE_LIMIT_EXCEEDED":
+    case "INTERNAL_SERVER_ERROR":
+    case undefined:
+      return null;
+    default:
+      return "ERROR";
+  }
+}
 
 export function plaidErrorCode(error: unknown): string | undefined {
   if (error instanceof PlaidError) {
@@ -52,10 +93,15 @@ export function toPlaidFailure(error: unknown, context: string): PlaidFailure {
   }
 
   if (error instanceof PlaidError) {
-    const body = (error.body ?? {}) as { error_code?: string; error_type?: string; display_message?: string | null };
+    const body = (error.body ?? {}) as {
+      error_code?: string;
+      error_type?: string;
+      display_message?: string | null;
+      request_id?: string;
+    };
     const code = body.error_code ?? `HTTP_${error.statusCode ?? "UNKNOWN"}`;
     console.error(
-      `[plaid] ${context}: ${body.error_type ?? "ERROR"}/${code} status=${error.statusCode ?? "?"} request_id=${error.requestId ?? "?"}`,
+      `[plaid] ${context}: ${body.error_type ?? "ERROR"}/${code} status=${error.statusCode ?? "?"} request_id=${error.requestId ?? body.request_id ?? "?"}`,
     );
     return {
       code,

@@ -210,7 +210,12 @@ model FinancialAccount {
   availableBalance Decimal?    @db.Decimal(19, 4)
   creditLimit      Decimal?    @db.Decimal(19, 4)
   isoCurrencyCode  String      @default("USD")
+  /// Hidden accounts stay visible on the Accounts page but are left out
+  /// of totals, net worth and the dashboard.
   isHidden         Boolean     @default(false)
+  /// Set when Plaid stops returning the account (closed at the bank). We keep
+  /// the row so its transaction history survives; it's excluded from totals.
+  closedAt         DateTime?
   balanceUpdatedAt DateTime?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt

@@ -65,3 +65,21 @@ export function formatAccountSubtype(subtype: string) {
   if (known) return known;
   return subtype.replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+const relativeFmt = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+
+/** "just now", "5 minutes ago", "yesterday", "3 days ago". */
+export function formatRelativeTime(date: Date, now: Date) {
+  const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+  if (Math.abs(seconds) < 60) return "just now";
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["minute", 60],
+    ["hour", 3600],
+    ["day", 86400],
+    ["month", 2592000],
+  ];
+  let unit: Intl.RelativeTimeFormatUnit = "minute";
+  let size = 60;
+  for (const [u, s] of units) if (Math.abs(seconds) >= s) [unit, size] = [u, s];
+  return relativeFmt.format(Math.round(seconds / size), unit);
+}

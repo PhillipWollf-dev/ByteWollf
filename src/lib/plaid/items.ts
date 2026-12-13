@@ -1,9 +1,8 @@
 import "server-only";
-import type { Plaid } from "plaid";
 import { APP_NAME } from "@/lib/app-config";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
-import type { AccountType } from "@/generated/prisma/enums";
+import { applyAccounts, mapAccountType } from "@/lib/plaid/account-data";
 import { getPlaidClient } from "@/lib/plaid/client";
 import { plaidErrorCode } from "@/lib/plaid/errors";
 
@@ -42,6 +41,33 @@ export async function createLinkToken(userId: string): Promise<string> {
   return response.link_token;
 }
 
+/**
+ * A link token for Plaid Link "update mode": instead of connecting a new
+ * bank, Link opens straight onto the existing connection so the user can
+ * sign in again (expired password, new MFA, consent renewal).
+ *
+ * Passing the access token is what selects update mode, and it stays on
+ * the server: the browser only ever receives the resulting link token.
+ * No `products` list: they're already set on the Item.
+ * Returns null if the Item doesn't exist or isn't this user's.
+ */
+export async function createUpdateLinkToken(userId: string, itemId: string): Promise<string | null> {
+  const item = await prisma.plaidItem.findFirst({
+    where: { id: itemId, userId },
+    select: { encryptedAccessToken: true },
+  });
+  if (!item) return null;
+
+  const response = await getPlaidClient().link.createToken({
+    client_name: APP_NAME,
+    language: "en",
+    country_codes: ["US"],
+    user: { client_user_id: userId },
+    access_token: decryptSecret(item.encryptedAccessToken),
+  });
+  return response.link_token;
+}
+
 // ── Public token exchange ──────────────────────────────────────────────
 
 export class DuplicateConnectionError extends Error {
@@ -49,39 +75,6 @@ export class DuplicateConnectionError extends Error {
     super(`${institutionName} is already connected.`);
     this.name = "DuplicateConnectionError";
   }
-}
-
-function mapAccountType(type: Plaid.AccountType): AccountType {
-  switch (type) {
-    case "depository":
-      return "DEPOSITORY";
-    case "credit":
-      return "CREDIT";
-    case "loan":
-      return "LOAN";
-    case "investment":
-      return "INVESTMENT";
-    default:
-      return "OTHER";
-  }
-}
-
-/** Plaid sends JSON numbers; Prisma Decimal accepts strings exactly. */
-const money = (value: number | null | undefined) => (value == null ? null : String(value));
-
-function accountData(account: Plaid.AccountBase) {
-  return {
-    name: account.name,
-    officialName: account.official_name,
-    mask: account.mask,
-    type: mapAccountType(account.type),
-    subtype: account.subtype,
-    currentBalance: money(account.balances.current),
-    availableBalance: money(account.balances.available),
-    creditLimit: money(account.balances.limit),
-    isoCurrencyCode: account.balances.iso_currency_code ?? account.balances.unofficial_currency_code ?? "USD",
-    balanceUpdatedAt: new Date(),
-  };
 }
 
 async function fetchInstitution(institutionId: string) {
@@ -127,30 +120,28 @@ export async function connectItem(userId: string, publicToken: string) {
       if (isDuplicate) throw new DuplicateConnectionError(institutionName);
     }
 
-    const saved = await prisma.plaidItem.create({
-      data: {
-        userId,
-        plaidItemId,
-        encryptedAccessToken: encryptSecret(accessToken),
-        institutionId: item.institution_id ?? null,
-        institutionName,
-        institutionLogo: institution?.logo ?? null,
-        institutionColor: institution?.primary_color ?? null,
-        consentExpiresAt: item.consent_expiration_time ? new Date(item.consent_expiration_time) : null,
-        lastSyncedAt: new Date(),
-        accounts: {
-          create: accounts.map((account) => ({
-            userId,
-            plaidAccountId: account.account_id,
-            source: "PLAID" as const,
-            ...accountData(account),
-          })),
+    // One transaction: either the Item, its accounts and first balance
+    // snapshots are all saved, or none of them are.
+    const saved = await prisma.$transaction(async (tx) => {
+      const created = await tx.plaidItem.create({
+        data: {
+          userId,
+          plaidItemId,
+          encryptedAccessToken: encryptSecret(accessToken),
+          institutionId: item.institution_id ?? null,
+          institutionName,
+          institutionLogo: institution?.logo ?? null,
+          institutionColor: institution?.primary_color ?? null,
+          consentExpiresAt: item.consent_expiration_time ? new Date(item.consent_expiration_time) : null,
+          lastSyncedAt: new Date(),
         },
-      },
-      select: { id: true, institutionName: true, _count: { select: { accounts: true } } },
+        select: { id: true },
+      });
+      const result = await applyAccounts(tx, userId, created.id, accounts);
+      return { id: created.id, accountCount: result.total };
     });
 
-    return { itemId: saved.id, institutionName: saved.institutionName!, accountCount: saved._count.accounts };
+    return { itemId: saved.id, institutionName, accountCount: saved.accountCount };
   } catch (error) {
     // Saving failed (or it was a duplicate): remove the new Item at Plaid so
     // we don't leave an orphaned connection that we can no longer reach.
@@ -197,10 +188,13 @@ export async function getConnections(userId: string) {
       institutionLogo: true,
       institutionColor: true,
       status: true,
+      errorCode: true,
+      consentExpiresAt: true,
       lastSyncedAt: true,
       createdAt: true,
       accounts: {
-        orderBy: [{ type: "asc" }, { name: "asc" }],
+        // Open accounts first, then by type and name.
+        orderBy: [{ closedAt: { sort: "asc", nulls: "first" } }, { type: "asc" }, { name: "asc" }],
         select: {
           id: true,
           name: true,
@@ -212,6 +206,8 @@ export async function getConnections(userId: string) {
           availableBalance: true,
           creditLimit: true,
           isoCurrencyCode: true,
+          isHidden: true,
+          closedAt: true,
         },
       },
     },

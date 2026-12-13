@@ -2,13 +2,14 @@
 
 A personal finance dashboard (balances, spending, recurring bills, debt) built with
 Next.js, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL + Prisma and Better Auth.
-Banks connect through Plaid (Sandbox for development). The dashboard still shows generated
-sample data until transactions sync arrives in Phase 5.
+Banks connect through Plaid (Sandbox for development), and their balances stay in sync.
+Income, spending and transactions on the dashboard are sample data until Phase 5.
 
 ![Ledgerly dashboard](docs/screenshots/dashboard-dark.png)
 
 > **New here?** Read [`docs/phase-1-guide.md`](docs/phase-1-guide.md) (setup, auth, dashboard)
-> and then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption).
+> then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption) and
+> [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts).
 
 ## Quick start
 
@@ -50,6 +51,7 @@ with `user_good` / `pass_good`.
 | `npm run db:deploy`  | Apply existing migrations (production / CI)               |
 | `npm run db:studio`  | Browse the database in Prisma Studio                      |
 | `npm run test:plaid` | End-to-end check of the Plaid flow against Sandbox        |
+| `npm run sandbox:reset-login` | Sandbox only: expire a bank login to test Reconnect |
 
 ## Project structure
 
@@ -73,7 +75,7 @@ src/
     ui/                    shadcn/ui components (generated, editable)
     layout/                Sidebar, header, user menu, theme toggle
     dashboard/             Dashboard widgets
-    accounts/              Connect button (Plaid Link), institution card, disconnect dialog
+    accounts/              Connect/Reconnect (Plaid Link), institution card, refresh, hide, disconnect
     auth/ settings/
   lib/
     env.ts                 Validated server environment variables
@@ -82,18 +84,19 @@ src/
     auth-client.ts         Browser auth client
     session.ts             getSession / requireUser (the authorization boundary)
     crypto.ts              AES-256-GCM encryption for Plaid access tokens
-    plaid/                 Plaid client, error mapping, connect/disconnect logic (server-only)
-    finance/               Types, calculations, sample data, dashboard data loader
+    plaid/                 Plaid client, errors, connect/disconnect, account sync (server-only)
+    finance/               Types, calculations, accounts, sample data, dashboard data loader
   generated/prisma/        Generated Prisma client (git-ignored)
 scripts/
   test-plaid-flow.ts       Sandbox integration test (npm run test:plaid)
+  sandbox-reset-login.ts   Simulate an expired bank login (Sandbox only)
 ```
 
 ## Roadmap
 
 - [x] **Phase 1–2** — Project setup, database, authentication, navigation, dashboard with sample data
 - [x] **Phase 3** — Plaid Link + encrypted access tokens
-- [ ] Phase 4 — Accounts & balances
+- [x] **Phase 4** — Account & balance sync, reconnect, hide accounts
 - [ ] Phase 5 — Transactions sync, search & filters
 - [ ] Phase 6 — Recurring transactions
 - [ ] Phase 7 — Loans & debt

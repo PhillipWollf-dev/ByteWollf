@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
-import { Landmark, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CreditCard, HandCoins, Landmark, ShieldCheck, TrendingUp, TriangleAlert } from "lucide-react";
 import { ConnectBankButton } from "@/components/accounts/connect-bank-button";
 import { InstitutionCard } from "@/components/accounts/institution-card";
+import { RefreshAllButton } from "@/components/accounts/refresh-buttons";
+import { StatCard } from "@/components/dashboard/stat-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { env } from "@/lib/env";
+import { getUserAccounts } from "@/lib/finance/accounts";
+import { summarizeBalances } from "@/lib/finance/calculations";
+import { formatCurrency } from "@/lib/format";
 import { missingPlaidConfig } from "@/lib/plaid/client";
 import { getConnections } from "@/lib/plaid/items";
 import { requireUser } from "@/lib/session";
@@ -13,8 +18,16 @@ export const metadata: Metadata = { title: "Accounts" };
 export default async function AccountsPage() {
   const user = await requireUser();
   const missing = missingPlaidConfig();
-  const connections = await getConnections(user.id);
+  const [connections, accounts] = await Promise.all([getConnections(user.id), getUserAccounts(user.id)]);
   const canConnect = missing.length === 0;
+  const totals = summarizeBalances(accounts);
+  const excludedCount = connections.reduce(
+    (n, c) => n + c.accounts.filter((a) => a.isHidden || a.closedAt !== null).length,
+    0,
+  );
+  const needsAttention = connections.filter((c) => c.status !== "ACTIVE").length;
+  // Read after the session check, so this page is rendered per request.
+  const now = new Date();
 
   return (
     <div className="flex flex-col gap-6">
@@ -23,7 +36,12 @@ export default async function AccountsPage() {
           <h2 className="text-2xl font-semibold tracking-tight">Accounts</h2>
           <p className="text-sm text-muted-foreground">Your connected banks, cards and loans.</p>
         </div>
-        {canConnect && connections.length > 0 && <ConnectBankButton />}
+        {connections.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {canConnect && <RefreshAllButton />}
+            {canConnect && <ConnectBankButton />}
+          </div>
+        )}
       </div>
 
       {!canConnect && (
@@ -42,6 +60,49 @@ export default async function AccountsPage() {
               . See <code className="rounded bg-muted px-1">docs/phase-3-guide.md</code>.
             </p>
           </div>
+        </div>
+      )}
+
+      {connections.length > 0 && (
+        <section aria-label="Totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Net worth"
+            amount={totals.netWorth}
+            icon={TrendingUp}
+            footnote={
+              <>
+                {formatCurrency(totals.assets)} assets − {formatCurrency(totals.liabilities)} debt
+                {excludedCount > 0 && ` · ${excludedCount} not counted`}
+              </>
+            }
+          />
+          <StatCard label="Cash" amount={totals.cash} icon={Landmark} tone="positive" footnote="Checking, savings and similar" />
+          <StatCard
+            label="Credit card debt"
+            amount={totals.creditCardDebt}
+            icon={CreditCard}
+            tone="negative"
+            footnote={`${accounts.filter((a) => a.type === "CREDIT").length} cards`}
+          />
+          <StatCard
+            label="Loans"
+            amount={totals.loanDebt}
+            icon={HandCoins}
+            tone="negative"
+            footnote="Mortgage, auto, student and other loans"
+          />
+        </section>
+      )}
+
+      {needsAttention > 0 && (
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-expense/40 bg-expense/8 px-4 py-3 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-negative" aria-hidden />
+          <p>
+            <span className="font-medium">
+              {needsAttention === 1 ? "1 connection needs" : `${needsAttention} connections need`} your attention.
+            </span>{" "}
+            <span className="text-muted-foreground">Balances from affected banks may be out of date. See the details below.</span>
+          </p>
         </div>
       )}
 
@@ -79,7 +140,7 @@ export default async function AccountsPage() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {connections.map((connection) => (
-            <InstitutionCard key={connection.id} connection={connection} />
+            <InstitutionCard key={connection.id} connection={connection} now={now} />
           ))}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { Car, CreditCard, Landmark, PiggyBank } from "lucide-react";
+import { Car, CreditCard, Landmark, LineChart, PiggyBank, Wallet } from "lucide-react";
 import { Money } from "@/components/money";
 import { Progress } from "@/components/ui/progress";
 import type { Account } from "@/lib/finance/types";
@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 function AccountIcon({ account }: { account: Account }) {
   const props = { className: "size-4.5", "aria-hidden": true } as const;
   if (account.type === "CREDIT") return <CreditCard {...props} />;
-  if (account.type === "LOAN") return <Car {...props} />;
+  if (account.type === "LOAN") return account.subtype === "auto" ? <Car {...props} /> : <Wallet {...props} />;
+  if (account.type === "INVESTMENT") return <LineChart {...props} />;
   if (account.subtype === "savings") return <PiggyBank {...props} />;
   return <Landmark {...props} />;
 }
