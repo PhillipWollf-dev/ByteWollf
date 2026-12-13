@@ -110,3 +110,18 @@ const longDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "num
 export function formatDateNear(iso: string, today: string) {
   return iso.slice(0, 4) === today.slice(0, 4) ? formatShortDate(iso) : longDateFmt.format(parseISODate(iso));
 }
+
+/** 7 → "7 months", 23 → "1 yr 11 mo", 24 → "2 years". */
+export function formatDuration(months: number) {
+  if (months < 12) return plural(months, "month");
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  return rest === 0 ? plural(years, "year") : `${years} yr ${rest} mo`;
+}
+
+const rateFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 6.5 → "6.50%" (interest rates are stored in percent). */
+export function formatRate(percent: number) {
+  return `${rateFmt.format(percent)}%`;
+}

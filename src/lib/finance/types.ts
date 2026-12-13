@@ -23,7 +23,7 @@ export type RecurringFrequency =
   | "QUARTERLY"
   | "ANNUALLY"
   | "UNKNOWN";
-export type LoanType = "AUTO" | "STUDENT" | "MORTGAGE" | "PERSONAL" | "OTHER";
+export type LoanType = "AUTO" | "STUDENT" | "MORTGAGE" | "PERSONAL" | "CREDIT_CARD" | "LINE_OF_CREDIT" | "OTHER";
 
 export type Period = "month" | "quarter" | "year";
 

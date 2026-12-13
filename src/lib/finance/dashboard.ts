@@ -1,6 +1,7 @@
 import "server-only";
 import { addMonths, startOfMonth, todayISO } from "@/lib/dates";
 import { getUserAccounts } from "@/lib/finance/accounts";
+import { getDebts } from "@/lib/finance/debts";
 import { getRecurringItems } from "@/lib/finance/recurring";
 import { getTransactionsSince } from "@/lib/finance/transactions";
 import {
@@ -11,10 +12,12 @@ import {
   summarizeBalances,
   summarizeCashFlow,
   summarizeRecurring,
+  sumMoney,
+  type BalanceSummary,
   upcomingPayments,
 } from "@/lib/finance/calculations";
 import { getSampleDataset } from "@/lib/finance/sample-data";
-import type { Period } from "@/lib/finance/types";
+import type { Loan, Period } from "@/lib/finance/types";
 
 /**
  * Everything the dashboard needs, computed on the server.
@@ -29,7 +32,11 @@ export async function getDashboardData(userId: string, period: Period) {
   const sample = getSampleDataset(today);
   const range = periodRange(period, today);
 
-  const [realAccounts, recurringRows] = await Promise.all([getUserAccounts(userId), getRecurringItems(userId, today)]);
+  const [realAccounts, recurringRows, debts] = await Promise.all([
+    getUserAccounts(userId),
+    getRecurringItems(userId, today),
+    getDebts(userId, today),
+  ]);
   const isLive = realAccounts.length > 0;
 
   // Items the user added by hand count even before a bank is connected.
@@ -42,9 +49,23 @@ export async function getDashboardData(userId: string, period: Period) {
     ? await getTransactionsSince(userId, addMonths(startOfMonth(today), -12))
     : sample.transactions;
   const accounts = isLive ? realAccounts : sample.accounts;
-  // Real loan details (payments, rates) arrive with Liabilities in Phase 7;
-  // don't mix sample loans with real balances.
-  const loans = isLive ? [] : sample.loans;
+  // Loans with their payments and rates (Phase 7). Credit cards are shown
+  // as balances; their minimum payments live on the Loans & Debt page.
+  const loans: Loan[] = isLive
+    ? debts
+        .filter((d) => !d.isRevolving)
+        .map((d) => ({
+          id: d.id,
+          accountId: d.accountId,
+          name: d.name,
+          lender: d.lender,
+          loanType: d.loanType,
+          outstandingBalance: d.balance,
+          monthlyPayment: d.monthlyPayment,
+          interestRate: d.interestRate,
+          nextPaymentDate: d.nextPaymentDate,
+        }))
+    : sample.loans;
 
   // "Account ··1234" labels for the recent-transactions list.
   const accountLabels: Record<string, string> = {};
@@ -64,7 +85,7 @@ export async function getDashboardData(userId: string, period: Period) {
     range,
     accounts,
     accountLabels,
-    balances: summarizeBalances(accounts),
+    balances: withManualDebts(summarizeBalances(accounts), isLive ? debts : []),
     cashFlow: summarizeCashFlow(transactions, range),
     cashFlowSeries: cashFlowSeries(transactions, period, today),
     categories: spendingByCategory(transactions, range),
@@ -73,6 +94,25 @@ export async function getDashboardData(userId: string, period: Period) {
     upcoming: upcomingPayments(recurring, today),
     recurringTotals: summarizeRecurring(recurring),
     loans,
+  };
+}
+
+/**
+ * Debts the user added by hand have no bank account, so the account-based
+ * totals don't include them. Add them to debt and take them off net worth.
+ */
+function withManualDebts(balances: BalanceSummary, debts: Awaited<ReturnType<typeof getDebts>>): BalanceSummary {
+  const manual = debts.filter((d) => d.source === "MANUAL" && d.balance > 0);
+  if (manual.length === 0) return balances;
+  const cards = sumMoney(manual.filter((d) => d.isRevolving).map((d) => d.balance));
+  const loans = sumMoney(manual.filter((d) => !d.isRevolving).map((d) => d.balance));
+  const liabilities = sumMoney([balances.liabilities, cards, loans]);
+  return {
+    ...balances,
+    creditCardDebt: sumMoney([balances.creditCardDebt, cards]),
+    loanDebt: sumMoney([balances.loanDebt, loans]),
+    liabilities,
+    netWorth: sumMoney([balances.assets, -liabilities]),
   };
 }
 

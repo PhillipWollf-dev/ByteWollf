@@ -12,6 +12,7 @@ import {
   disconnectItem,
   DuplicateConnectionError,
 } from "@/lib/plaid/items";
+import { syncLiabilitiesSafely } from "@/lib/plaid/liabilities";
 import { refreshAllItems, refreshItem, type RefreshAllSummary } from "@/lib/plaid/sync";
 import { importInitialTransactions } from "@/lib/plaid/transactions";
 import { requireUser } from "@/lib/session";
@@ -50,8 +51,9 @@ export async function exchangePublicTokenAction(
 
   try {
     const { itemId, institutionName, accountCount } = await connectItem(user.id, parsed.data);
-    revalidatePath("/accounts");
-    revalidatePath("/dashboard");
+    // Debt details (rates, payments) for any cards and loans. Best effort.
+    await syncLiabilitiesSafely(user.id, itemId);
+    revalidateMoneyPages();
     return { ok: true, data: { itemId, institutionName, accountCount } };
   } catch (error) {
     if (error instanceof DuplicateConnectionError) {
@@ -68,6 +70,7 @@ function revalidateMoneyPages() {
   revalidatePath("/dashboard");
   revalidatePath("/transactions");
   revalidatePath("/recurring");
+  revalidatePath("/loans");
 }
 
 export async function disconnectItemAction(itemId: string): Promise<ActionResult> {

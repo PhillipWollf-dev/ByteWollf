@@ -3,6 +3,7 @@ import { decryptSecret } from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import type { ItemStatus } from "@/generated/prisma/enums";
 import { applyAccounts } from "@/lib/plaid/account-data";
+import { syncLiabilitiesSafely } from "@/lib/plaid/liabilities";
 import { getPlaidClient } from "@/lib/plaid/client";
 import { itemStatusForErrorCode, plaidErrorCode, toPlaidFailure } from "@/lib/plaid/errors";
 import { rescanRecurring } from "@/lib/finance/recurring";
@@ -101,6 +102,8 @@ export async function refreshItem(
     }
     // Phase 6: look for recurring bills and paychecks in the updated history.
     await rescanRecurring(userId);
+    // Phase 7: interest rates, payments and due dates for cards and loans.
+    await syncLiabilitiesSafely(userId, item.id);
   }
 
   return { outcome: "refreshed", status, ...result, transactions };

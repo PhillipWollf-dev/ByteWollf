@@ -14,7 +14,9 @@
     "db:studio": "prisma studio",
     "test:plaid": "tsx --conditions=react-server scripts/test-plaid-flow.ts",
     "sandbox:reset-login": "tsx --conditions=react-server scripts/sandbox-reset-login.ts",
-    "test:recurring": "tsx scripts/test-recurring.ts"
+    "test:recurring": "tsx scripts/test-recurring.ts",
+    "test:payoff": "tsx scripts/test-payoff.ts",
+    "test:unit": "tsx scripts/test-recurring.ts && tsx scripts/test-payoff.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

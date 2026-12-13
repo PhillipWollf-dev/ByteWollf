@@ -154,7 +154,8 @@ export async function connectItem(userId: string, publicToken: string) {
 
 /**
  * Revokes the access token at Plaid, then deletes the Item. Database
- * cascades delete its accounts and their transactions too.
+ * cascades delete its accounts and their transactions too; its debts are
+ * deleted explicitly (a debt only loses its account link on cascade).
  * Returns false if the Item doesn't exist or isn't this user's.
  */
 export async function disconnectItem(userId: string, itemId: string): Promise<boolean> {
@@ -172,7 +173,12 @@ export async function disconnectItem(userId: string, itemId: string): Promise<bo
     if (code !== "ITEM_NOT_FOUND" && code !== "INVALID_ACCESS_TOKEN") throw error;
   }
 
-  await prisma.plaidItem.delete({ where: { id: item.id } });
+  // Debts linked to these accounts came from the bank, so they go too
+  // (otherwise they'd be left behind with no account).
+  await prisma.$transaction([
+    prisma.loan.deleteMany({ where: { userId, source: "PLAID", account: { itemId: item.id } } }),
+    prisma.plaidItem.delete({ where: { id: item.id } }),
+  ]);
   return true;
 }
 

@@ -272,6 +272,57 @@ async function main() {
     const afterShow = await prisma.recurringStream.count({ where: { userId: user.id, accountId: bank.id, isDismissed: false } });
     check(onChecking.length > 0 && afterHide === 0 && afterShow === onChecking.length, "hidden account's items drop out and come back");
 
+    // 9. Phase 7: debts (Plaid Liabilities)
+    const { syncLiabilities } = await import("@/lib/plaid/liabilities");
+    const debtsLib = await import("@/lib/finance/debts");
+    const liab = await syncLiabilities(user.id, stored.id);
+    console.log(`      liabilities: ${liab?.debts} debts, ${liab?.detailed} with bank details`);
+    const debtAccounts = await prisma.financialAccount.count({ where: { itemId: stored.id, type: { in: ["CREDIT", "LOAN"] } } });
+    check(liab !== null && (await prisma.loan.count({ where: { userId: user.id } })) === debtAccounts, "one debt per credit card and loan account");
+    check((await syncLiabilities("someone-else", stored.id)) === null, "other users cannot sync its debts");
+    await syncLiabilities(user.id, stored.id);
+    check((await prisma.loan.count({ where: { userId: user.id } })) === debtAccounts, "syncing again creates no duplicate debts");
+
+    const debts = await debtsLib.getDebts(user.id);
+    for (const d of debts) console.log(`      ${d.loanType.padEnd(14)} ${String(d.balance).padStart(9)}  rate ${d.interestRate ?? "—"}  pay ${d.monthlyPayment ?? "—"}${d.paymentIsEstimated ? " (est)" : ""}  ${d.name}`);
+    const card = debts.find((d) => d.loanType === "CREDIT_CARD");
+    const studentLoan = debts.find((d) => d.loanType === "STUDENT");
+    const autoLoan = debts.find((d) => d.loanType === "AUTO")!;
+    check(card?.interestRate === 12.5 && card.hasBankDetails, "credit card APR from Plaid (purchase APR)");
+    check(card?.monthlyPayment !== null && card?.paymentIsEstimated === true, "missing card minimum payment is estimated");
+    check(studentLoan?.interestRate === 5.25 && studentLoan.originalPrincipal === 25000, "student loan details from Plaid");
+    check(studentLoan?.payoff?.months === null, "student loan whose payment doesn't cover interest is flagged");
+    check(!autoLoan.hasBankDetails && autoLoan.missing.includes("interest rate"), "auto loan without bank details asks for them");
+    check((await debtsLib.getDebts("someone-else")).length === 0, "other users see none of these debts");
+
+    // The user fills in the auto loan; syncs keep it.
+    const autoInput = {
+      name: "Car", loanType: "AUTO" as const, lender: "Toyota Financial", interestRate: 6.9, monthlyPayment: 412.38,
+      nextPaymentDate: "2026-12-20", originalPrincipal: 28000,
+    };
+    check((await debtsLib.updateDebt("someone-else", autoLoan.id, autoInput)) === false, "other users cannot edit a debt");
+    check(await debtsLib.updateDebt(user.id, autoLoan.id, autoInput), "debt details filled in");
+    await syncLiabilities(user.id, stored.id);
+    const filled = (await debtsLib.getDebts(user.id)).find((d) => d.id === autoLoan.id)!;
+    check(filled.interestRate === 6.9 && filled.monthlyPayment === 412.38 && filled.name === "Car" && filled.userModified, "filled-in details are kept after a sync");
+    check(filled.balance === autoLoan.balance, "the balance still comes from the bank");
+    check(filled.payoff?.months !== null && filled.payoff!.months! > 0, "payoff estimate appears once rate and payment are known");
+    check((await debtsLib.clearDebtEdits("someone-else", autoLoan.id)) === null, "other users cannot undo edits");
+    check((await debtsLib.clearDebtEdits(user.id, autoLoan.id)) === stored.id, "undo my changes");
+    await syncLiabilities(user.id, stored.id);
+    const undone = (await debtsLib.getDebts(user.id)).find((d) => d.id === autoLoan.id)!;
+    check(undone.interestRate === null && undone.name === autoLoan.name && !undone.userModified, "undo brings back the bank's (missing) details");
+
+    // Manual debts
+    const familyLoanId = await debtsLib.createManualDebt(user.id, {
+      name: "Loan from Mom", loanType: "PERSONAL", lender: null, interestRate: 0, monthlyPayment: 200,
+      nextPaymentDate: null, originalPrincipal: 3000, balance: 2400,
+    });
+    const family = (await debtsLib.getDebts(user.id)).find((d) => d.id === familyLoanId);
+    check(family?.source === "MANUAL" && family.balance === 2400 && family.payoff?.months === 12, "manual debt added with a payoff estimate");
+    check((await debtsLib.deleteManualDebt("someone-else", familyLoanId)) === false, "other users cannot delete it");
+    check((await debtsLib.deleteManualDebt(user.id, autoLoan.id)) === false, "bank debts can't be deleted (hide the account instead)");
+
     // Expired login → LOGIN_REQUIRED → update-mode link token
     await plaid.sandbox.resetItemLogin({ access_token: decryptSecret(stored.encryptedAccessToken) });
     let loginError: string | undefined;
@@ -290,7 +341,7 @@ async function main() {
     check((await items.createUpdateLinkToken(user.id, stored.id))?.startsWith("link-sandbox-") === true, "reconnect (update mode) link token created");
     check((await items.createUpdateLinkToken("someone-else", stored.id)) === null, "other users cannot get a reconnect token");
 
-    // 9. Disconnect
+    // 10. Disconnect
     check(await items.disconnectItem(user.id, stored.id), "disconnect succeeded");
     check((await prisma.financialAccount.count({ where: { userId: user.id } })) === 0, "accounts removed by cascade");
     check((await prisma.transaction.count({ where: { userId: user.id } })) === 0, "transactions removed by cascade");
@@ -304,6 +355,36 @@ async function main() {
       revoked = true;
     }
     check(revoked, "access token no longer works at Plaid");
+    check(
+      (await prisma.loan.count({ where: { userId: user.id, source: "PLAID" } })) === 0 &&
+        (await prisma.loan.count({ where: { id: familyLoanId } })) === 1,
+      "bank debts removed on disconnect; manual debts stay",
+    );
+
+    // 11. Full Liabilities details (Plaid's user_good has a mortgage, auto loan, HELOC…)
+    const good = await items.connectItem(
+      user.id,
+      (
+        await plaid.sandbox.createPublicToken({
+          institution_id: "ins_109508",
+          initial_products: ["transactions"],
+          options: { override_username: "user_good", override_password: "pass_good" },
+        })
+      ).public_token,
+    );
+    await syncLiabilities(user.id, good.itemId);
+    const rich = await debtsLib.getDebts(user.id);
+    for (const d of rich) console.log(`      ${d.loanType.padEnd(14)} ${String(d.balance).padStart(9)}  rate ${d.interestRate ?? "—"}  pay ${d.monthlyPayment ?? "—"}  next ${d.nextPaymentDate}${d.nextPaymentIsEstimated ? " (est)" : ""}  ${d.name}`);
+    const mortgage = rich.find((d) => d.loanType === "MORTGAGE");
+    check(mortgage?.interestRate === 3.99 && mortgage.termMonths === 360 && mortgage.monthlyPayment === 3141.54, "mortgage details (rate, 30-year term, payment)");
+    const goodAuto = rich.find((d) => d.loanType === "AUTO");
+    check(goodAuto?.interestRate === 6.24 && goodAuto.monthlyPayment === 411.37 && goodAuto.hasBankDetails, "auto loan details where the bank provides them");
+    check(rich.some((d) => d.loanType === "LINE_OF_CREDIT" && d.interestRate === 8.5), "home equity line of credit recognized");
+    check(
+      rich.filter((d) => d.nextPaymentDate).every((d) => d.nextPaymentDate! >= todayISO()) && rich.some((d) => d.nextPaymentIsEstimated),
+      "old due dates from the bank roll forward (marked as estimates)",
+    );
+    check(await items.disconnectItem(user.id, good.itemId), "second connection disconnected");
   } finally {
     await prisma.user.delete({ where: { id: user.id } });
     await prisma.$disconnect();

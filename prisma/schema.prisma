@@ -161,6 +161,8 @@ enum LoanType {
   STUDENT
   MORTGAGE
   PERSONAL
+  CREDIT_CARD
+  LINE_OF_CREDIT // includes home equity lines (HELOC)
   OTHER
 }
 
@@ -312,8 +314,10 @@ model RecurringStream {
   @@map("recurring_stream")
 }
 
-/// Loan details. Linked to a FinancialAccount when Plaid provides one;
-/// otherwise entered manually.
+/// A debt: a loan or credit card. Plaid debts are linked to their
+/// FinancialAccount (one row each, created on sync) and filled in from
+/// Plaid Liabilities where the bank supports it. Manual debts have no
+/// account and the user keeps the balance up to date.
 model Loan {
   id                 String            @id @default(cuid())
   userId             String
@@ -325,9 +329,13 @@ model Loan {
   lender             String?
   loanType           LoanType          @default(OTHER)
   originalPrincipal  Decimal?          @db.Decimal(19, 4)
+  /// Amount owed (positive). For Plaid debts the linked account's balance is shown instead.
   outstandingBalance Decimal           @db.Decimal(19, 4)
+  /// Manual credit cards only; Plaid cards use the account's limit.
+  creditLimit        Decimal?          @db.Decimal(19, 4)
   /// APR as a percentage, e.g. 6.490 for 6.49%
   interestRate       Decimal?          @db.Decimal(7, 4)
+  /// Regular payment; for credit cards and lines of credit, the minimum payment.
   monthlyPayment     Decimal?          @db.Decimal(19, 4)
   nextPaymentDate    DateTime?         @db.Date
   originationDate    DateTime?         @db.Date
@@ -335,6 +343,12 @@ model Loan {
   termMonths         Int?
   lastPaymentAmount  Decimal?          @db.Decimal(19, 4)
   lastPaymentDate    DateTime?         @db.Date
+  statementBalance   Decimal?          @db.Decimal(19, 4)
+  isOverdue          Boolean           @default(false)
+  /// Plaid Liabilities described this debt (rate, payment, dates…).
+  hasBankDetails     Boolean           @default(false)
+  /// The user filled in or corrected details; syncs keep their values.
+  userModified       Boolean           @default(false)
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 

@@ -114,9 +114,10 @@ export default async function AccountsPage() {
             <span className="text-muted-foreground">
               Pick “First Platypus Bank” and sign in with username{" "}
               <code className="rounded bg-muted px-1">user_transactions_dynamic</code> and any password for
-              realistic transaction history (about 330 transactions), or{" "}
+              realistic transactions and subscriptions, or{" "}
               <code className="rounded bg-muted px-1">user_good</code> /{" "}
-              <code className="rounded bg-muted px-1">pass_good</code> for a small set. If asked for a code, use{" "}
+              <code className="rounded bg-muted px-1">pass_good</code> for full loan details (mortgage, auto, student
+              loan). If asked for a code, use{" "}
               <code className="rounded bg-muted px-1">1234</code>.
             </span>
           </p>
