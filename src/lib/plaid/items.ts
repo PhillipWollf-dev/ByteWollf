@@ -1,6 +1,7 @@
 import "server-only";
 import { APP_NAME } from "@/lib/app-config";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { applyAccounts, mapAccountType } from "@/lib/plaid/account-data";
 import { getPlaidClient } from "@/lib/plaid/client";
@@ -37,6 +38,8 @@ export async function createLinkToken(userId: string): Promise<string> {
     products: ["transactions"],
     optional_products: ["liabilities"],
     transactions: { days_requested: 730 }, // ask for up to 2 years of history
+    // Phase 9: where Plaid tells us about new transactions and connection problems.
+    ...(env.PLAID_WEBHOOK_URL ? { webhook: env.PLAID_WEBHOOK_URL } : {}),
   });
   return response.link_token;
 }
@@ -64,6 +67,7 @@ export async function createUpdateLinkToken(userId: string, itemId: string): Pro
     country_codes: ["US"],
     user: { client_user_id: userId },
     access_token: decryptSecret(item.encryptedAccessToken),
+    ...(env.PLAID_WEBHOOK_URL ? { webhook: env.PLAID_WEBHOOK_URL } : {}),
   });
   return response.link_token;
 }

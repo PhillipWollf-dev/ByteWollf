@@ -34,7 +34,10 @@ export default async function AccountsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Accounts</h2>
-          <p className="text-sm text-muted-foreground">Your connected banks, cards and loans.</p>
+          <p className="text-sm text-muted-foreground">
+            Your connected banks, cards and loans.
+            {connections.length > 0 && " They update automatically every few hours and when your bank has new transactions."}
+          </p>
         </div>
         {connections.length > 0 && (
           <div className="flex flex-wrap gap-2">

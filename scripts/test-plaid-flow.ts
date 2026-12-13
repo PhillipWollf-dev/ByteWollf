@@ -348,6 +348,34 @@ async function main() {
     check(!(await getReportData("someone-else", {})).isLive, "other users get sample data, not this user's");
     check((await getReportData(user.id, { range: "'; DROP TABLE" })).range.key === "12m", "bad range input falls back safely");
 
+    // 9c. Phase 9: webhooks & background sync
+    const hooks = await import("@/lib/plaid/webhooks");
+    const bg = await import("@/lib/plaid/background");
+    const queued: string[] = [];
+    const recordEnqueue = async (id: string) => void queued.push(id);
+    const hook = (code: string, extra: object = {}, type = "ITEM") =>
+      hooks.handlePlaidWebhook({ webhook_type: type, webhook_code: code, item_id: stored.plaidItemId, ...extra }, recordEnqueue);
+
+    await hook("SYNC_UPDATES_AVAILABLE", {}, "TRANSACTIONS");
+    check(queued.length === 1 && queued[0] === stored.id, "new-transactions webhook queues a sync of the right connection");
+    await hook("ERROR", { error: { error_code: "ITEM_LOGIN_REQUIRED" } });
+    const statusOf = async () => (await prisma.plaidItem.findUniqueOrThrow({ where: { id: stored.id } })).status;
+    check((await statusOf()) === "LOGIN_REQUIRED" && queued.length === 1, "expired-login webhook marks the connection, no sync");
+    check((await bg.itemsDueForSync()).includes(stored.id) === false, "the schedule skips connections waiting for the user");
+    await hook("LOGIN_REPAIRED");
+    check((await statusOf()) === "ACTIVE" && queued.length === 2, "login-repaired webhook restores it and syncs");
+    const unknown = await hooks.handlePlaidWebhook(
+      { webhook_type: "TRANSACTIONS", webhook_code: "SYNC_UPDATES_AVAILABLE", item_id: "someone-elses-item" },
+      recordEnqueue,
+    );
+    check(unknown.handled.includes("unknown item") && queued.length === 2, "webhook for an unknown item does nothing");
+    check((await bg.itemsDueForSync()).includes(stored.id), "the schedule picks up healthy connections");
+
+    const bgResult = await bg.syncItemInBackground(stored.id, { force: true });
+    check(bgResult.outcome === "synced", `background sync runs without a signed-in user (${bgResult.outcome})`);
+    check((await bg.syncItemInBackground("missing-item", { force: true })).outcome === "not_found", "background sync of a deleted connection is a no-op");
+    check((await hooks.fetchPlaidVerificationKey("not-a-real-key-id")) === null, "unknown webhook key ids are refused by Plaid");
+
     // Expired login → LOGIN_REQUIRED → update-mode link token
     await plaid.sandbox.resetItemLogin({ access_token: decryptSecret(stored.encryptedAccessToken) });
     let loginError: string | undefined;

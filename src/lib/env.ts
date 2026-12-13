@@ -32,6 +32,13 @@ const envSchema = z.object({
   PLAID_SECRET: optional(z.string().min(1)),
   PLAID_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
 
+  // Phase 9: the public HTTPS address Plaid sends webhooks to, e.g.
+  // https://bytewollf.example.com/api/plaid/webhook. Optional: without it,
+  // the scheduled background sync still keeps data fresh.
+  PLAID_WEBHOOK_URL: optional(
+    z.url().refine((v) => v.startsWith("https://"), { message: "PLAID_WEBHOOK_URL must start with https://" }),
+  ),
+
   // 32 random bytes, base64-encoded. Encrypts Plaid access tokens at rest.
   TOKEN_ENCRYPTION_KEY: optional(
     z

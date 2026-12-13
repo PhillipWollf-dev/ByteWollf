@@ -6,7 +6,8 @@ Banks connect through Plaid (Sandbox for development); balances and transactions
 sync, and you can search, filter and re-categorize every transaction. Recurring bills,
 subscriptions and paychecks are detected automatically, and loans and credit cards show
 their rates, payments and payoff dates, with a payoff planner. Reports chart cash flow,
-spending trends and net worth over any period. Without a connected bank the app shows
+spending trends and net worth over any period. Background jobs (Inngest) and Plaid webhooks
+keep everything up to date without opening the app. Without a connected bank the app shows
 sample data.
 
 ![ByteWollf dashboard](docs/screenshots/dashboard-dark.png)
@@ -16,8 +17,9 @@ sample data.
 > [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts),
 > [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters),
 > [`docs/phase-6-guide.md`](docs/phase-6-guide.md) (recurring detection, manual bills),
-> [`docs/phase-7-guide.md`](docs/phase-7-guide.md) (loans & debt, Plaid Liabilities, payoff planner) and
-> [`docs/phase-8-guide.md`](docs/phase-8-guide.md) (reports, balance history, net worth over time).
+> [`docs/phase-7-guide.md`](docs/phase-7-guide.md) (loans & debt, Plaid Liabilities, payoff planner),
+> [`docs/phase-8-guide.md`](docs/phase-8-guide.md) (reports, balance history, net worth over time) and
+> [`docs/phase-9-guide.md`](docs/phase-9-guide.md) (background sync with Inngest, Plaid webhooks).
 
 ## Quick start
 
@@ -40,6 +42,9 @@ npm run db:migrate
 
 # 5. Run the app
 npm run dev
+
+# 6. (Optional) In a second terminal: background jobs (scheduled sync, webhooks)
+npm run inngest:dev        # dashboard at http://localhost:8288
 ```
 
 Open <http://localhost:3000>, create an account, and you'll land on the dashboard.
@@ -60,10 +65,13 @@ with `user_transactions_dynamic` and any password (lots of realistic transaction
 | `npm run db:deploy`  | Apply existing migrations (production / CI)               |
 | `npm run db:studio`  | Browse the database in Prisma Studio                      |
 | `npm run test:plaid` | End-to-end check of the Plaid flow against Sandbox        |
-| `npm run test:unit`  | All unit tests (recurring detection, payoff math, reports) |
+| `npm run inngest:dev` | Inngest Dev Server: runs the background jobs locally (next to `npm run dev`) |
+| `npm run test:unit`  | All unit tests (recurring, payoff, reports, webhooks)     |
 | `npm run test:recurring` | Unit tests for recurring detection (no database needed) |
 | `npm run test:payoff` | Unit tests for the debt payoff math                       |
 | `npm run test:reports` | Unit tests for the report calculations                  |
+| `npm run test:webhooks` | Unit tests for webhook signature checks and handling   |
+| `npm run plaid:set-webhook` | Point already-connected banks at `PLAID_WEBHOOK_URL` |
 | `npm run sandbox:reset-login` | Sandbox only: expire a bank login to test Reconnect |
 
 ## Project structure
@@ -87,6 +95,8 @@ src/
       reports/             Cash flow, spending trends, net worth & balance history
       settings/
     api/auth/[...all]/     Better Auth HTTP endpoints
+    api/inngest/           Endpoint Inngest calls to run background jobs (signed in production)
+    api/plaid/webhook/     Plaid webhooks (signature-verified)
   components/
     ui/                    shadcn/ui components (generated, editable)
     layout/                Sidebar, header, user menu, theme toggle
@@ -97,6 +107,7 @@ src/
     loans/                 Debt list, add/edit dialog, payoff planner
     reports/               Report charts (Recharts), range picker, report tables
     auth/ settings/
+  inngest/                 Inngest client, events and background jobs (scheduled + per-bank sync)
   lib/
     env.ts                 Validated server environment variables
     db.ts                  Prisma client singleton
@@ -105,7 +116,7 @@ src/
     session.ts             getSession / requireUser (the authorization boundary)
     crypto.ts              AES-256-GCM encryption for Plaid access tokens
     plaid/                 Plaid client, errors, connect/disconnect, account, transaction and
-                           liabilities sync (server-only)
+                           liabilities sync, background sync, webhook verification & handling
     finance/               Types, calculations, categories, accounts, transactions, recurring
                            (+ recurring-detection.ts, pure), debts, payoff.ts (pure),
                            reports.ts (pure) + report-data.ts, sample data, dashboard loader
@@ -115,6 +126,8 @@ scripts/
   test-recurring.ts        Recurring detection unit tests (npm run test:recurring)
   test-payoff.ts           Payoff math unit tests (npm run test:payoff)
   test-reports.ts          Report calculation unit tests (npm run test:reports)
+  test-webhooks.ts         Webhook verification unit tests (npm run test:webhooks)
+  plaid-set-webhook.ts     Set PLAID_WEBHOOK_URL on existing connections
   sandbox-reset-login.ts   Simulate an expired bank login (Sandbox only)
 ```
 
@@ -127,5 +140,5 @@ scripts/
 - [x] **Phase 6** — Recurring bills, subscriptions & income
 - [x] **Phase 7** — Loans & debt, Plaid Liabilities, payoff planner
 - [x] **Phase 8** — Reports: cash flow, spending trends, net worth & balance history
-- [ ] Phase 9 — Background sync (Inngest) & webhooks
+- [x] **Phase 9** — Background sync (Inngest) & Plaid webhooks; new wolf logo
 - [ ] Phase 10 — Security review & deployment

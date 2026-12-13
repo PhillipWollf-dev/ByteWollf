@@ -22,8 +22,9 @@ import { syncItemTransactions, type SyncTransactionsResult } from "@/lib/plaid/t
  *   request in Production. For a personal tracker, daily balances are
  *   plenty; switching later is a one-line change below.
  *
- * Today this runs when the user clicks Refresh. Phase 9 runs the same
- * function from background jobs and Plaid webhooks.
+ * It runs when the user clicks Refresh, and (Phase 9) from the background
+ * job: every 6 hours and whenever a Plaid webhook says new data is ready
+ * (see src/inngest/functions.ts and src/lib/plaid/background.ts).
  */
 
 /** Don't call Plaid again if this connection synced less than a minute ago. */
