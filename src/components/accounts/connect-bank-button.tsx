@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, Plus } from "lucide-react";
 import { usePlaidLink, type PlaidLinkOnExit, type PlaidLinkOnSuccess } from "react-plaid-link";
 import { toast } from "sonner";
-import { createLinkTokenAction, exchangePublicTokenAction } from "@/app/(app)/accounts/actions";
+import {
+  createLinkTokenAction,
+  exchangePublicTokenAction,
+  importTransactionsAction,
+} from "@/app/(app)/accounts/actions";
 import { Button } from "@/components/ui/button";
 
 type Props = Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "className"> & {
@@ -18,6 +22,7 @@ type Props = Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "cla
  *     *inside Plaid's window* — their bank password never touches our app.
  *  3. Plaid gives us a temporary public token → we send it to our server,
  *     which exchanges it for the permanent (encrypted) access token.
+ *  4. We ask the server to import the transaction history.
  */
 export function ConnectBankButton({ label = "Connect a bank", variant, size, className }: Props) {
   const [linkToken, setLinkToken] = useState<string | null>(null);
@@ -32,13 +37,32 @@ export function ConnectBankButton({ label = "Connect a bank", variant, size, cla
     }
     const result = await exchangePublicTokenAction(publicToken);
     setBusy(false);
-    if (result.ok) {
-      const { institutionName, accountCount } = result.data;
-      toast.success(`Connected ${institutionName}`, {
-        description: `${accountCount} ${accountCount === 1 ? "account" : "accounts"} added.`,
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    const { itemId, institutionName, accountCount } = result.data;
+    toast.success(`Connected ${institutionName}`, {
+      description: `${accountCount} ${accountCount === 1 ? "account" : "accounts"} added.`,
+    });
+
+    // 4. Import transaction history. Plaid may need a few seconds to prepare it.
+    const importing = toast.loading("Importing transactions…", {
+      description: "This usually takes a few seconds.",
+    });
+    const imported = await importTransactionsAction(itemId);
+    if (!imported.ok) {
+      toast.error(imported.error, { id: importing, description: undefined });
+    } else if (imported.data.added > 0) {
+      toast.success(`Imported ${imported.data.added.toLocaleString()} transactions`, {
+        id: importing,
+        description: undefined,
       });
     } else {
-      toast.error(result.error);
+      toast.info("Transactions are still being prepared", {
+        id: importing,
+        description: "Click Refresh on the Accounts page in a minute or two.",
+      });
     }
   }, []);
 

@@ -23,8 +23,9 @@ export function RefreshItemButton({ itemId, institutionName }: { itemId: string;
         toast.error(result.error);
         return;
       }
-      const { skipped, added, closed } = result.data;
+      const { skipped, added, closed, newTransactions } = result.data;
       const changes = [
+        newTransactions > 0 && `${newTransactions} new ${newTransactions === 1 ? "transaction" : "transactions"}`,
         added > 0 && `${added} new ${added === 1 ? "account" : "accounts"}`,
         closed > 0 && `${closed} closed`,
       ].filter(Boolean);

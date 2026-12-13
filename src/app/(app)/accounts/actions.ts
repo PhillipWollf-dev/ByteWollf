@@ -12,6 +12,7 @@ import {
   DuplicateConnectionError,
 } from "@/lib/plaid/items";
 import { refreshAllItems, refreshItem, type RefreshAllSummary } from "@/lib/plaid/sync";
+import { importInitialTransactions } from "@/lib/plaid/transactions";
 import { requireUser } from "@/lib/session";
 
 /**
@@ -41,16 +42,16 @@ const publicTokenSchema = z.string().trim().min(1).max(500).startsWith("public-"
 
 export async function exchangePublicTokenAction(
   publicToken: string,
-): Promise<ActionResult<{ institutionName: string; accountCount: number }>> {
+): Promise<ActionResult<{ itemId: string; institutionName: string; accountCount: number }>> {
   const user = await requireUser();
   const parsed = publicTokenSchema.safeParse(publicToken);
   if (!parsed.success) return { ok: false, error: "Invalid connection token. Please try again." };
 
   try {
-    const { institutionName, accountCount } = await connectItem(user.id, parsed.data);
+    const { itemId, institutionName, accountCount } = await connectItem(user.id, parsed.data);
     revalidatePath("/accounts");
     revalidatePath("/dashboard");
-    return { ok: true, data: { institutionName, accountCount } };
+    return { ok: true, data: { itemId, institutionName, accountCount } };
   } catch (error) {
     if (error instanceof DuplicateConnectionError) {
       return { ok: false, error: `${error.institutionName} is already connected. Disconnect it first to reconnect.` };
@@ -64,6 +65,7 @@ const itemIdSchema = z.cuid();
 function revalidateMoneyPages() {
   revalidatePath("/accounts");
   revalidatePath("/dashboard");
+  revalidatePath("/transactions");
 }
 
 export async function disconnectItemAction(itemId: string): Promise<ActionResult> {
@@ -86,7 +88,7 @@ export async function disconnectItemAction(itemId: string): Promise<ActionResult
 
 export async function refreshItemAction(
   itemId: string,
-): Promise<ActionResult<{ skipped: boolean; added: number; closed: number }>> {
+): Promise<ActionResult<{ skipped: boolean; added: number; closed: number; newTransactions: number }>> {
   const user = await requireUser();
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
@@ -95,8 +97,18 @@ export async function refreshItemAction(
     const result = await refreshItem(user.id, parsed.data);
     if (result.outcome === "not_found") return { ok: false, error: "Connection not found." };
     revalidateMoneyPages();
-    if (result.outcome === "skipped") return { ok: true, data: { skipped: true, added: 0, closed: 0 } };
-    return { ok: true, data: { skipped: false, added: result.added, closed: result.closed } };
+    if (result.outcome === "skipped") {
+      return { ok: true, data: { skipped: true, added: 0, closed: 0, newTransactions: 0 } };
+    }
+    return {
+      ok: true,
+      data: {
+        skipped: false,
+        added: result.added,
+        closed: result.closed,
+        newTransactions: result.transactions?.added ?? 0,
+      },
+    };
   } catch (error) {
     // The status (e.g. "sign-in required") was saved before the error was
     // thrown, so re-render the page to show it.
@@ -162,4 +174,28 @@ export async function setAccountHiddenAction(accountId: string, hidden: boolean)
   if (!updated) return { ok: false, error: "Account not found." };
   revalidateMoneyPages();
   return { ok: true, data: undefined };
+}
+
+// ── Phase 5: first transaction import ─────────────────────────────────
+
+/**
+ * Called by the browser right after a bank is connected. Plaid needs a few
+ * seconds to prepare the history, so this retries briefly (see
+ * importInitialTransactions). Kept separate from the connect action so the
+ * "Connected" message appears immediately.
+ */
+export async function importTransactionsAction(itemId: string): Promise<ActionResult<{ added: number }>> {
+  const user = await requireUser();
+  const parsed = itemIdSchema.safeParse(itemId);
+  if (!parsed.success) return { ok: false, error: "Connection not found." };
+
+  try {
+    const result = await importInitialTransactions(user.id, parsed.data);
+    if (!result) return { ok: false, error: "Connection not found." };
+    revalidateMoneyPages();
+    revalidatePath("/transactions");
+    return { ok: true, data: { added: result.added } };
+  } catch (error) {
+    return { ok: false, error: toPlaidFailure(error, "transactions import").userMessage };
+  }
 }

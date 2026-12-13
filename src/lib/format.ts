@@ -83,3 +83,8 @@ export function formatRelativeTime(date: Date, now: Date) {
   for (const [u, s] of units) if (Math.abs(seconds) >= s) [unit, size] = [u, s];
   return relativeFmt.format(Math.round(seconds / size), unit);
 }
+
+/** "1 card", "3 cards". */
+export function plural(count: number, noun: string, pluralNoun = `${noun}s`) {
+  return `${count.toLocaleString()} ${count === 1 ? noun : pluralNoun}`;
+}

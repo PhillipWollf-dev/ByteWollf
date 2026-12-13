@@ -5,10 +5,12 @@ import type { ItemStatus } from "@/generated/prisma/enums";
 import { applyAccounts } from "@/lib/plaid/account-data";
 import { getPlaidClient } from "@/lib/plaid/client";
 import { itemStatusForErrorCode, plaidErrorCode, toPlaidFailure } from "@/lib/plaid/errors";
+import { syncItemTransactions, type SyncTransactionsResult } from "@/lib/plaid/transactions";
 
 /**
- * Account synchronization: brings our copy of a connection's accounts and
- * balances up to date with Plaid, and keeps track of the connection's health.
+ * Synchronization: brings our copy of a connection's accounts, balances and
+ * transactions up to date with Plaid, and keeps track of the connection's
+ * health. Accounts go first, so every transaction has an account to belong to.
  *
  * Which endpoint, and why:
  *   We call /accounts/get. It's free and returns the balances Plaid cached
@@ -29,7 +31,15 @@ const MIN_REFRESH_INTERVAL_MS = 60_000;
 const CONSENT_WARNING_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type RefreshResult =
-  | { outcome: "refreshed"; status: ItemStatus; total: number; added: number; closed: number }
+  | {
+      outcome: "refreshed";
+      status: ItemStatus;
+      total: number;
+      added: number;
+      closed: number;
+      /** null when the connection is unhealthy and transactions weren't synced. */
+      transactions: SyncTransactionsResult | null;
+    }
   | { outcome: "skipped" } // synced very recently
   | { outcome: "not_found" };
 
@@ -79,7 +89,18 @@ export async function refreshItem(
     return applied;
   });
 
-  return { outcome: "refreshed", status, ...result };
+  // Transactions: only for healthy connections (an expired login would fail anyway).
+  let transactions: SyncTransactionsResult | null = null;
+  if (status === "ACTIVE" || status === "PENDING_EXPIRATION") {
+    try {
+      transactions = await syncItemTransactions(userId, item.id);
+    } catch (error) {
+      await recordItemError(item.id, plaidErrorCode(error));
+      throw error;
+    }
+  }
+
+  return { outcome: "refreshed", status, ...result, transactions };
 }
 
 /** Saves what a failed call says about the connection (temporary errors change nothing). */

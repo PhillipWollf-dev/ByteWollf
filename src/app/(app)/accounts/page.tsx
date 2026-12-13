@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { env } from "@/lib/env";
 import { getUserAccounts } from "@/lib/finance/accounts";
 import { summarizeBalances } from "@/lib/finance/calculations";
-import { formatCurrency } from "@/lib/format";
+import { plural, formatCurrency } from "@/lib/format";
 import { missingPlaidConfig } from "@/lib/plaid/client";
 import { getConnections } from "@/lib/plaid/items";
 import { requireUser } from "@/lib/session";
@@ -82,7 +82,7 @@ export default async function AccountsPage() {
             amount={totals.creditCardDebt}
             icon={CreditCard}
             tone="negative"
-            footnote={`${accounts.filter((a) => a.type === "CREDIT").length} cards`}
+            footnote={plural(accounts.filter((a) => a.type === "CREDIT").length, "card")}
           />
           <StatCard
             label="Loans"
@@ -112,9 +112,11 @@ export default async function AccountsPage() {
           <p>
             <span className="font-medium">Sandbox mode — test banks only.</span>{" "}
             <span className="text-muted-foreground">
-              Pick any bank (e.g. “First Platypus Bank”) and sign in with username{" "}
-              <code className="rounded bg-muted px-1">user_good</code> and password{" "}
-              <code className="rounded bg-muted px-1">pass_good</code>. If asked for a code, use{" "}
+              Pick “First Platypus Bank” and sign in with username{" "}
+              <code className="rounded bg-muted px-1">user_transactions_dynamic</code> and any password for
+              realistic transaction history (about 330 transactions), or{" "}
+              <code className="rounded bg-muted px-1">user_good</code> /{" "}
+              <code className="rounded bg-muted px-1">pass_good</code> for a small set. If asked for a code, use{" "}
               <code className="rounded bg-muted px-1">1234</code>.
             </span>
           </p>

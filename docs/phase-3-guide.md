@@ -54,7 +54,7 @@ Two things to notice:
 ```
 prisma/schema.prisma                         + institutionLogo, institutionColor on PlaidItem
 prisma/migrations/*_plaid_institution_branding/
-src/lib/app-config.ts                        APP_NAME in one place ("Ledgerly" for now)
+src/lib/app-config.ts                        APP_NAME in one place (currently "ByteWollf")
 src/lib/env.ts                               + PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV, TOKEN_ENCRYPTION_KEY
 src/lib/crypto.ts                            AES-256-GCM encrypt/decrypt
 src/lib/plaid/client.ts                      The configured Plaid SDK client

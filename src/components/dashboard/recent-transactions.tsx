@@ -2,17 +2,16 @@ import { Money } from "@/components/money";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { categoryLabel } from "@/lib/finance/categories";
-import type { Account, Transaction } from "@/lib/finance/types";
+import type { Transaction } from "@/lib/finance/types";
 import { formatShortDate } from "@/lib/format";
 
 type Props = {
   transactions: Transaction[];
-  accounts: Account[];
+  /** accountId → "Checking ···· 1234" */
+  accountLabels: Record<string, string>;
 };
 
-export function RecentTransactions({ transactions, accounts }: Props) {
-  const accountName = new Map(accounts.map((a) => [a.id, `${a.name}${a.mask ? ` ···· ${a.mask}` : ""}`]));
-
+export function RecentTransactions({ transactions, accountLabels }: Props) {
   return (
     <Table>
       <TableHeader>
@@ -36,7 +35,7 @@ export function RecentTransactions({ transactions, accounts }: Props) {
                   </Badge>
                 )}
               </div>
-              <div className="truncate text-xs text-muted-foreground">{accountName.get(t.accountId)}</div>
+              <div className="truncate text-xs text-muted-foreground">{accountLabels[t.accountId]}</div>
             </TableCell>
             <TableCell className="hidden md:table-cell">
               <Badge variant="secondary" className="font-normal">
@@ -44,7 +43,12 @@ export function RecentTransactions({ transactions, accounts }: Props) {
               </Badge>
             </TableCell>
             <TableCell className="text-right">
-              <Money amount={t.amount} signed tone={t.flow === "INCOME" ? "positive" : "auto"} className="font-medium" />
+              <Money
+                amount={t.amount}
+                signed
+                tone={t.flow === "INCOME" ? "positive" : "auto"}
+                className={t.flow === "TRANSFER" ? "font-medium text-muted-foreground" : "font-medium"}
+              />
             </TableCell>
           </TableRow>
         ))}

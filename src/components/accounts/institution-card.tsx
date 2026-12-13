@@ -170,6 +170,11 @@ export function InstitutionCard({ connection, now }: { connection: Connection; n
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {!notice && !connection.transactionsImported && (
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+            Transaction history is still being prepared by your bank. Click Refresh in a minute or two.
+          </p>
+        )}
         {notice && (
           <div
             role="status"

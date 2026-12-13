@@ -192,6 +192,7 @@ export async function getConnections(userId: string) {
       consentExpiresAt: true,
       lastSyncedAt: true,
       createdAt: true,
+      transactionsCursor: true,
       accounts: {
         // Open accounts first, then by type and name.
         orderBy: [{ closedAt: { sort: "asc", nulls: "first" } }, { type: "asc" }, { name: "asc" }],
@@ -214,8 +215,11 @@ export async function getConnections(userId: string) {
   });
 
   // Decimal → number at the edge, so the result is plain serialisable data.
-  return items.map((item) => ({
+  return items.map(({ transactionsCursor, ...item }) => ({
     ...item,
+    // The cursor itself stays on the server; the page only needs to know
+    // whether the first transaction import has happened.
+    transactionsImported: transactionsCursor !== null,
     accounts: item.accounts.map((a) => ({
       ...a,
       currentBalance: a.currentBalance === null ? null : Number(a.currentBalance),

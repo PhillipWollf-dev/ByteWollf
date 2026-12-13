@@ -1,15 +1,17 @@
-# Ledgerly — Personal Finance Tracker
+# ByteWollf — Personal Finance Tracker
 
 A personal finance dashboard (balances, spending, recurring bills, debt) built with
 Next.js, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL + Prisma and Better Auth.
-Banks connect through Plaid (Sandbox for development), and their balances stay in sync.
-Income, spending and transactions on the dashboard are sample data until Phase 5.
+Banks connect through Plaid (Sandbox for development); balances and transactions stay in
+sync, and you can search, filter and re-categorize every transaction. Without a connected
+bank the dashboard shows sample data.
 
-![Ledgerly dashboard](docs/screenshots/dashboard-dark.png)
+![ByteWollf dashboard](docs/screenshots/dashboard-dark.png)
 
 > **New here?** Read [`docs/phase-1-guide.md`](docs/phase-1-guide.md) (setup, auth, dashboard)
-> then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption) and
-> [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts).
+> then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption),
+> [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts) and
+> [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters).
 
 ## Quick start
 
@@ -36,7 +38,8 @@ npm run dev
 
 Open <http://localhost:3000>, create an account, and you'll land on the dashboard.
 To try Plaid, open **Accounts → Connect a bank**, pick *First Platypus Bank* and sign in
-with `user_good` / `pass_good`.
+with `user_transactions_dynamic` and any password (lots of realistic transactions), or
+`user_good` / `pass_good`. Use `1234` if asked for a code.
 
 ## Scripts
 
@@ -66,9 +69,10 @@ src/
     layout.tsx             Root: fonts, theme, toasts
     (auth)/                Signed-out pages: /sign-in, /sign-up
     (app)/                 Signed-in pages; layout verifies the session
-      dashboard/           Overview with sample data
+      dashboard/           Overview (real data once a bank is connected)
       accounts/            Connected banks; actions.ts = server actions for Plaid
-      transactions/ recurring/ loans/ reports/   Placeholders for later phases
+      transactions/        Search, filters, re-categorize; actions.ts = category server action
+      recurring/ loans/ reports/   Placeholders for later phases
       settings/
     api/auth/[...all]/     Better Auth HTTP endpoints
   components/
@@ -76,6 +80,7 @@ src/
     layout/                Sidebar, header, user menu, theme toggle
     dashboard/             Dashboard widgets
     accounts/              Connect/Reconnect (Plaid Link), institution card, refresh, hide, disconnect
+    transactions/          Filter bar, transaction list, category picker, merchant logo
     auth/ settings/
   lib/
     env.ts                 Validated server environment variables
@@ -84,8 +89,8 @@ src/
     auth-client.ts         Browser auth client
     session.ts             getSession / requireUser (the authorization boundary)
     crypto.ts              AES-256-GCM encryption for Plaid access tokens
-    plaid/                 Plaid client, errors, connect/disconnect, account sync (server-only)
-    finance/               Types, calculations, accounts, sample data, dashboard data loader
+    plaid/                 Plaid client, errors, connect/disconnect, account + transaction sync (server-only)
+    finance/               Types, calculations, categories, accounts, transactions, sample data, dashboard loader
   generated/prisma/        Generated Prisma client (git-ignored)
 scripts/
   test-plaid-flow.ts       Sandbox integration test (npm run test:plaid)
@@ -97,7 +102,7 @@ scripts/
 - [x] **Phase 1–2** — Project setup, database, authentication, navigation, dashboard with sample data
 - [x] **Phase 3** — Plaid Link + encrypted access tokens
 - [x] **Phase 4** — Account & balance sync, reconnect, hide accounts
-- [ ] Phase 5 — Transactions sync, search & filters
+- [x] **Phase 5** — Transactions sync, search, filters & categories
 - [ ] Phase 6 — Recurring transactions
 - [ ] Phase 7 — Loans & debt
 - [ ] Phase 8 — Reports

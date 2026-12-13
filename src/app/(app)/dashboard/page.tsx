@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PERIOD_LABELS } from "@/lib/finance/calculations";
 import { getDashboardData } from "@/lib/finance/dashboard";
-import { formatCurrency, formatPercent, formatShortDate } from "@/lib/format";
+import { plural, formatCurrency, formatPercent, formatShortDate } from "@/lib/format";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -30,8 +30,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { balances, cashFlow, recurringTotals } = data;
   const periodLabel = PERIOD_LABELS[period];
   const loanCount = data.accounts.filter((a) => a.type === "LOAN").length;
-  // When real balances are shown, flag the cards that are still sample data.
-  const sampleTag = data.balancesLive && data.isSampleActivity ? <SampleBadge /> : null;
+  // With real data shown, flag the one card that's still sample data.
+  const recurringSampleTag = data.isLive && data.isSampleRecurring ? <SampleBadge /> : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,28 +48,23 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         <PeriodSelector value={period} />
       </div>
 
-      {data.isSampleActivity && (
-        <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          {data.balancesLive ? (
-            <p>
-              <span className="font-medium">Your balances are live.</span>{" "}
-              <span className="text-muted-foreground">
-                Income, spending, transactions and upcoming payments (marked “Sample”) switch to your real data
-                once transaction syncing is added in the next update.
-              </span>
-            </p>
-          ) : (
-            <p>
-              <span className="font-medium">You’re viewing sample data.</span>{" "}
-              <span className="text-muted-foreground">
-                Connect a bank on the <Link href="/accounts" className="underline underline-offset-2">Accounts</Link>{" "}
-                page and your real balances appear here.
-              </span>
-            </p>
-          )}
-        </div>
-      )}
+      {!data.isLive ? (
+        <Notice>
+          <span className="font-medium">You’re viewing sample data.</span>{" "}
+          <span className="text-muted-foreground">
+            Connect a bank on the <Link href="/accounts" className="underline underline-offset-2">Accounts</Link> page
+            and your real balances and transactions appear here.
+          </span>
+        </Notice>
+      ) : !data.hasTransactions ? (
+        <Notice>
+          <span className="font-medium">Your balances are live; transactions are on their way.</span>{" "}
+          <span className="text-muted-foreground">
+            Your bank is still preparing your history. Click Refresh on the{" "}
+            <Link href="/accounts" className="underline underline-offset-2">Accounts</Link> page in a minute or two.
+          </span>
+        </Notice>
+      ) : null}
 
       {/* Headline balances */}
       <section aria-label="Balances" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -95,7 +90,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           amount={balances.creditCardDebt}
           icon={CreditCard}
           tone="negative"
-          footnote={`${data.accounts.filter((a) => a.type === "CREDIT").length} cards`}
+          footnote={plural(data.accounts.filter((a) => a.type === "CREDIT").length, "card")}
         />
         <StatCard
           label="Loan debt"
@@ -118,7 +113,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               Income vs. spending
-              {sampleTag}
             </CardTitle>
             <CardDescription>Transfers between your own accounts are excluded</CardDescription>
           </CardHeader>
@@ -159,7 +153,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               Upcoming payments
-              {sampleTag}
+              {recurringSampleTag}
             </CardTitle>
             <CardDescription>Next 30 days</CardDescription>
             <CardAction>
@@ -206,7 +200,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               Recent transactions
-              {sampleTag}
             </CardTitle>
             <CardDescription>Latest activity across all accounts</CardDescription>
             <CardAction>
@@ -216,7 +209,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             </CardAction>
           </CardHeader>
           <CardContent>
-            <RecentTransactions transactions={data.recentTransactions} accounts={data.activityAccounts} />
+            {data.recentTransactions.length > 0 ? (
+              <RecentTransactions transactions={data.recentTransactions} accountLabels={data.accountLabels} />
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">No transactions yet.</p>
+            )}
           </CardContent>
         </Card>
 
@@ -224,7 +221,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               Spending by category
-              {sampleTag}
             </CardTitle>
             <CardDescription>{periodLabel}</CardDescription>
           </CardHeader>
@@ -257,8 +253,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
 function SampleBadge() {
   return (
-    <Badge variant="outline" className="font-normal text-muted-foreground">
+    <Badge
+      variant="outline"
+      className="font-normal text-muted-foreground"
+      title="Sample data until recurring payments are detected from your transactions (next update)"
+    >
       Sample
     </Badge>
+  );
+}
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm">
+      <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <p>{children}</p>
+    </div>
   );
 }
