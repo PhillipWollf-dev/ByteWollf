@@ -255,7 +255,7 @@ export function getSampleDataset(today: string): SampleDataset {
 
   transactions.sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)));
 
-  // Recurring list (what Plaid's /transactions/recurring/get would return)
+  // Recurring list (what ByteWollf's detector finds in real data)
   const recurring: RecurringItem[] = RECURRING_DEFS.filter((d) => d.listed).map((def) => {
     const past = occurrences(def.schedule, start, today);
     const amounts = transactions

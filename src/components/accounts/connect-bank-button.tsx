@@ -56,7 +56,9 @@ export function ConnectBankButton({ label = "Connect a bank", variant, size, cla
     } else if (imported.data.added > 0) {
       toast.success(`Imported ${imported.data.added.toLocaleString()} transactions`, {
         id: importing,
-        description: undefined,
+        description: imported.data.historyComplete
+          ? "Recurring bills and paychecks were detected too."
+          : "Older history is still on its way. Click Refresh in a minute or two to get it.",
       });
     } else {
       toast.info("Transactions are still being prepared", {

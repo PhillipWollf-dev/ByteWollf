@@ -14,7 +14,7 @@ function dueLabel(days: number) {
 
 export function UpcomingPayments({ payments, limit = 6 }: { payments: UpcomingPayment[]; limit?: number }) {
   if (payments.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Nothing due in the next 30 days.</p>;
+    return <p className="py-8 text-center text-sm text-muted-foreground">Nothing due in the next month.</p>;
   }
 
   return (

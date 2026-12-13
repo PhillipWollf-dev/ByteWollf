@@ -10,7 +10,6 @@ import { RecentTransactions } from "@/components/dashboard/recent-transactions";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { UpcomingPayments } from "@/components/dashboard/upcoming-payments";
 import { Money } from "@/components/money";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PERIOD_LABELS } from "@/lib/finance/calculations";
@@ -30,8 +29,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { balances, cashFlow, recurringTotals } = data;
   const periodLabel = PERIOD_LABELS[period];
   const loanCount = data.accounts.filter((a) => a.type === "LOAN").length;
-  // With real data shown, flag the one card that's still sample data.
-  const recurringSampleTag = data.isLive && data.isSampleRecurring ? <SampleBadge /> : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -151,11 +148,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              Upcoming payments
-              {recurringSampleTag}
-            </CardTitle>
-            <CardDescription>Next 30 days</CardDescription>
+            <CardTitle>Upcoming payments</CardTitle>
+            <CardDescription>Due in the next month</CardDescription>
             <CardAction>
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/recurring">View all</Link>
@@ -248,18 +242,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </Card>
       </div>
     </div>
-  );
-}
-
-function SampleBadge() {
-  return (
-    <Badge
-      variant="outline"
-      className="font-normal text-muted-foreground"
-      title="Sample data until recurring payments are detected from your transactions (next update)"
-    >
-      Sample
-    </Badge>
   );
 }
 

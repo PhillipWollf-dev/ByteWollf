@@ -266,33 +266,48 @@ model Transaction {
   @@map("transaction")
 }
 
-/// Recurring income or expense ("stream" in Plaid terminology).
-model RecurringStream {
-  id            String             @id @default(cuid())
-  userId        String
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId     String?
-  account       FinancialAccount?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  plaidStreamId String?            @unique
-  source        DataSource         @default(PLAID)
-  name          String
-  merchantName  String?
-  category      String?
-  isIncome      Boolean
-  /// Always a positive magnitude; `isIncome` gives the direction.
-  averageAmount Decimal            @db.Decimal(19, 4)
-  lastAmount    Decimal?           @db.Decimal(19, 4)
-  frequency     RecurringFrequency
-  firstDate     DateTime?          @db.Date
-  lastDate      DateTime?          @db.Date
-  nextDate      DateTime?          @db.Date
-  isActive      Boolean            @default(true)
-  /// True once the user edits a Plaid-detected stream, so background
-  /// syncs don't overwrite their corrections.
-  userModified  Boolean            @default(false)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+/// Where a recurring item came from.
+enum RecurringSource {
+  DETECTED // found by ByteWollf in the user's transactions
+  MANUAL // added by the user
+}
 
+/// A recurring bill, subscription or paycheck.
+model RecurringStream {
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId        String?
+  account          FinancialAccount?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  source           RecurringSource
+  /// Stable id from the detector (account + direction + merchant), so a
+  /// re-scan updates the same row. Null for manual items.
+  detectionKey     String?
+  name             String
+  merchantName     String?
+  category         String?
+  logoUrl          String?
+  isIncome         Boolean
+  /// Always a positive magnitude; `isIncome` gives the direction.
+  averageAmount    Decimal            @db.Decimal(19, 4)
+  lastAmount       Decimal?           @db.Decimal(19, 4)
+  frequency        RecurringFrequency
+  firstDate        DateTime?          @db.Date
+  lastDate         DateTime?          @db.Date
+  /// Detected: predicted from the last payment. Manual: set by the user.
+  nextDate         DateTime?          @db.Date
+  transactionCount Int                @default(0)
+  isActive         Boolean            @default(true)
+  /// The user said "this isn't recurring". Kept (not deleted) so the
+  /// detector doesn't suggest it again.
+  isDismissed      Boolean            @default(false)
+  /// True once the user edits a detected item, so re-scans keep their
+  /// name, category, amount and frequency.
+  userModified     Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@unique([userId, detectionKey])
   @@index([userId, isActive])
   @@map("recurring_stream")
 }

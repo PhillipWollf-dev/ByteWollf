@@ -5,6 +5,7 @@ import type { ItemStatus } from "@/generated/prisma/enums";
 import { applyAccounts } from "@/lib/plaid/account-data";
 import { getPlaidClient } from "@/lib/plaid/client";
 import { itemStatusForErrorCode, plaidErrorCode, toPlaidFailure } from "@/lib/plaid/errors";
+import { rescanRecurring } from "@/lib/finance/recurring";
 import { syncItemTransactions, type SyncTransactionsResult } from "@/lib/plaid/transactions";
 
 /**
@@ -98,6 +99,8 @@ export async function refreshItem(
       await recordItemError(item.id, plaidErrorCode(error));
       throw error;
     }
+    // Phase 6: look for recurring bills and paychecks in the updated history.
+    await rescanRecurring(userId);
   }
 
   return { outcome: "refreshed", status, ...result, transactions };

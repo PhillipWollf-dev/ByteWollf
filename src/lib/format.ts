@@ -88,3 +88,25 @@ export function formatRelativeTime(date: Date, now: Date) {
 export function plural(count: number, noun: string, pluralNoun = `${noun}s`) {
   return `${count.toLocaleString()} ${count === 1 ? noun : pluralNoun}`;
 }
+
+const FREQUENCY_LABELS: Record<string, string> = {
+  WEEKLY: "Weekly",
+  BIWEEKLY: "Every 2 weeks",
+  SEMI_MONTHLY: "Twice a month",
+  MONTHLY: "Monthly",
+  QUARTERLY: "Every 3 months",
+  ANNUALLY: "Yearly",
+  UNKNOWN: "Irregular",
+};
+
+/** "Every 2 weeks" */
+export function formatFrequency(frequency: string) {
+  return FREQUENCY_LABELS[frequency] ?? "Irregular";
+}
+
+const longDateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** "Jan 13", or "Jan 13, 2028" when it isn't this year. */
+export function formatDateNear(iso: string, today: string) {
+  return iso.slice(0, 4) === today.slice(0, 4) ? formatShortDate(iso) : longDateFmt.format(parseISODate(iso));
+}

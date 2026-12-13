@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/app/(app)/accounts/actions";
 import { CATEGORY_OPTIONS } from "@/lib/finance/categories";
+import { rescanRecurring } from "@/lib/finance/recurring";
 import { setTransactionCategory } from "@/lib/finance/transactions";
 import { requireUser } from "@/lib/session";
 
@@ -24,7 +25,11 @@ export async function setTransactionCategoryAction(
   const updated = await setTransactionCategory(user.id, parsed.data.transactionId, parsed.data.category);
   if (!updated) return { ok: false, error: "Transaction not found." };
 
+  // A new category can change the flow (e.g. to a transfer) or a
+  // recurring item's category, so re-scan.
+  await rescanRecurring(user.id);
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/recurring");
   return { ok: true, data: undefined };
 }

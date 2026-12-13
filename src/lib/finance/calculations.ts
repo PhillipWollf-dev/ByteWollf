@@ -223,10 +223,15 @@ export interface UpcomingPayment extends RecurringItem {
   daysUntil: number;
 }
 
-export function upcomingPayments(items: RecurringItem[], today: string, withinDays = 30): UpcomingPayment[] {
+/**
+ * Bills due from today up to the same day next month. A fixed "30 days"
+ * would miss a monthly bill due on the 31st day, so every monthly bill
+ * shows up exactly once.
+ */
+export function upcomingPayments(items: RecurringItem[], today: string, until = addMonths(today, 1)): UpcomingPayment[] {
   return items
     .filter((i): i is RecurringItem & { nextDate: string } => i.isActive && !i.isIncome && i.nextDate !== null)
+    .filter((i) => i.nextDate >= today && i.nextDate <= until)
     .map((i) => ({ ...i, daysUntil: daysBetween(today, i.nextDate) }))
-    .filter((i) => i.daysUntil >= 0 && i.daysUntil <= withinDays)
     .sort((a, b) => a.daysUntil - b.daysUntil || b.averageAmount - a.averageAmount);
 }

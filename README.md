@@ -3,15 +3,17 @@
 A personal finance dashboard (balances, spending, recurring bills, debt) built with
 Next.js, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL + Prisma and Better Auth.
 Banks connect through Plaid (Sandbox for development); balances and transactions stay in
-sync, and you can search, filter and re-categorize every transaction. Without a connected
-bank the dashboard shows sample data.
+sync, and you can search, filter and re-categorize every transaction. Recurring bills,
+subscriptions and paychecks are detected automatically. Without a connected bank the
+dashboard shows sample data.
 
 ![ByteWollf dashboard](docs/screenshots/dashboard-dark.png)
 
 > **New here?** Read [`docs/phase-1-guide.md`](docs/phase-1-guide.md) (setup, auth, dashboard)
 > then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption),
-> [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts) and
-> [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters).
+> [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts),
+> [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters) and
+> [`docs/phase-6-guide.md`](docs/phase-6-guide.md) (recurring detection, manual bills).
 
 ## Quick start
 
@@ -54,6 +56,7 @@ with `user_transactions_dynamic` and any password (lots of realistic transaction
 | `npm run db:deploy`  | Apply existing migrations (production / CI)               |
 | `npm run db:studio`  | Browse the database in Prisma Studio                      |
 | `npm run test:plaid` | End-to-end check of the Plaid flow against Sandbox        |
+| `npm run test:recurring` | Unit tests for recurring detection (no database needed) |
 | `npm run sandbox:reset-login` | Sandbox only: expire a bank login to test Reconnect |
 
 ## Project structure
@@ -72,7 +75,8 @@ src/
       dashboard/           Overview (real data once a bank is connected)
       accounts/            Connected banks; actions.ts = server actions for Plaid
       transactions/        Search, filters, re-categorize; actions.ts = category server action
-      recurring/ loans/ reports/   Placeholders for later phases
+      recurring/           Detected + manual bills and income; actions.ts = edit/hide/add
+      loans/ reports/      Placeholders for later phases
       settings/
     api/auth/[...all]/     Better Auth HTTP endpoints
   components/
@@ -81,6 +85,7 @@ src/
     dashboard/             Dashboard widgets
     accounts/              Connect/Reconnect (Plaid Link), institution card, refresh, hide, disconnect
     transactions/          Filter bar, transaction list, category picker, merchant logo
+    recurring/             Recurring list, add/edit dialog, item menu
     auth/ settings/
   lib/
     env.ts                 Validated server environment variables
@@ -90,10 +95,12 @@ src/
     session.ts             getSession / requireUser (the authorization boundary)
     crypto.ts              AES-256-GCM encryption for Plaid access tokens
     plaid/                 Plaid client, errors, connect/disconnect, account + transaction sync (server-only)
-    finance/               Types, calculations, categories, accounts, transactions, sample data, dashboard loader
+    finance/               Types, calculations, categories, accounts, transactions, recurring
+                           (+ recurring-detection.ts, pure), sample data, dashboard loader
   generated/prisma/        Generated Prisma client (git-ignored)
 scripts/
   test-plaid-flow.ts       Sandbox integration test (npm run test:plaid)
+  test-recurring.ts        Recurring detection unit tests (npm run test:recurring)
   sandbox-reset-login.ts   Simulate an expired bank login (Sandbox only)
 ```
 
@@ -103,7 +110,7 @@ scripts/
 - [x] **Phase 3** — Plaid Link + encrypted access tokens
 - [x] **Phase 4** — Account & balance sync, reconnect, hide accounts
 - [x] **Phase 5** — Transactions sync, search, filters & categories
-- [ ] Phase 6 — Recurring transactions
+- [x] **Phase 6** — Recurring bills, subscriptions & income
 - [ ] Phase 7 — Loans & debt
 - [ ] Phase 8 — Reports
 - [ ] Phase 9 — Background sync (Inngest) & webhooks

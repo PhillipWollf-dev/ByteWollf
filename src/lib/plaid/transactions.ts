@@ -5,6 +5,7 @@ import { decryptSecret } from "@/lib/crypto";
 import { parseISODate } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { classifyFlow } from "@/lib/finance/categories";
+import { rescanRecurring } from "@/lib/finance/recurring";
 import { getPlaidClient } from "@/lib/plaid/client";
 import { plaidErrorCode } from "@/lib/plaid/errors";
 
@@ -226,11 +227,15 @@ export async function applyTransactionChanges(
 }
 
 /**
- * Right after connecting a bank, Plaid needs a few seconds to prepare its
- * history (the first sync answers NOT_READY). Try a few times, briefly.
- * If it's still not ready, the next Refresh picks it up.
+ * Right after connecting a bank, Plaid prepares the history in two steps:
+ *   1. NOT_READY → INITIAL_UPDATE_COMPLETE: the last ~30 days, in seconds.
+ *   2. → HISTORICAL_UPDATE_COMPLETE: everything older (up to 2 years).
+ * Recurring detection needs the older history (a monthly bill needs three
+ * payments), so keep syncing until step 2 is done, up to ~25 seconds.
+ * Anything that isn't ready by then arrives with the next Refresh (and,
+ * from Phase 9, automatically via webhooks).
  */
-export async function importInitialTransactions(userId: string, itemId: string, attempts = 6, delayMs = 2500) {
+export async function importInitialTransactions(userId: string, itemId: string, attempts = 10, delayMs = 2500) {
   let total: SyncTransactionsResult = { added: 0, modified: 0, removed: 0, updateStatus: "NOT_READY" };
   for (let i = 0; i < attempts; i++) {
     const result = await syncItemTransactions(userId, itemId);
@@ -241,8 +246,9 @@ export async function importInitialTransactions(userId: string, itemId: string, 
       removed: total.removed + result.removed,
       updateStatus: result.updateStatus,
     };
-    if (total.added > 0) break;
+    if (total.updateStatus === "HISTORICAL_UPDATE_COMPLETE") break;
     if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
+  if (total.added > 0) await rescanRecurring(userId);
   return total;
 }

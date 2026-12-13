@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { setAccountHidden } from "@/lib/finance/accounts";
+import { rescanRecurring } from "@/lib/finance/recurring";
 import { toPlaidFailure } from "@/lib/plaid/errors";
 import {
   connectItem,
@@ -66,6 +67,7 @@ function revalidateMoneyPages() {
   revalidatePath("/accounts");
   revalidatePath("/dashboard");
   revalidatePath("/transactions");
+  revalidatePath("/recurring");
 }
 
 export async function disconnectItemAction(itemId: string): Promise<ActionResult> {
@@ -76,8 +78,9 @@ export async function disconnectItemAction(itemId: string): Promise<ActionResult
   try {
     const removed = await disconnectItem(user.id, parsed.data);
     if (!removed) return { ok: false, error: "Connection not found." };
-    revalidatePath("/accounts");
-    revalidatePath("/dashboard");
+    // Its transactions are gone, so its detected bills and paychecks go too.
+    await rescanRecurring(user.id);
+    revalidateMoneyPages();
     return { ok: true, data: undefined };
   } catch (error) {
     return { ok: false, error: toPlaidFailure(error, "disconnect").userMessage };
@@ -172,6 +175,8 @@ export async function setAccountHiddenAction(accountId: string, hidden: boolean)
 
   const updated = await setAccountHidden(user.id, parsed.data.accountId, parsed.data.hidden);
   if (!updated) return { ok: false, error: "Account not found." };
+  // Hidden accounts don't count, so their bills drop out of Recurring.
+  await rescanRecurring(user.id);
   revalidateMoneyPages();
   return { ok: true, data: undefined };
 }
@@ -184,7 +189,9 @@ export async function setAccountHiddenAction(accountId: string, hidden: boolean)
  * importInitialTransactions). Kept separate from the connect action so the
  * "Connected" message appears immediately.
  */
-export async function importTransactionsAction(itemId: string): Promise<ActionResult<{ added: number }>> {
+export async function importTransactionsAction(
+  itemId: string,
+): Promise<ActionResult<{ added: number; historyComplete: boolean }>> {
   const user = await requireUser();
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
@@ -193,8 +200,7 @@ export async function importTransactionsAction(itemId: string): Promise<ActionRe
     const result = await importInitialTransactions(user.id, parsed.data);
     if (!result) return { ok: false, error: "Connection not found." };
     revalidateMoneyPages();
-    revalidatePath("/transactions");
-    return { ok: true, data: { added: result.added } };
+    return { ok: true, data: { added: result.added, historyComplete: result.updateStatus === "HISTORICAL_UPDATE_COMPLETE" } };
   } catch (error) {
     return { ok: false, error: toPlaidFailure(error, "transactions import").userMessage };
   }

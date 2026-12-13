@@ -1,6 +1,7 @@
 import "server-only";
 import { addMonths, startOfMonth, todayISO } from "@/lib/dates";
 import { getUserAccounts } from "@/lib/finance/accounts";
+import { getRecurringItems } from "@/lib/finance/recurring";
 import { getTransactionsSince } from "@/lib/finance/transactions";
 import {
   cashFlowSeries,
@@ -20,15 +21,21 @@ import type { Period } from "@/lib/finance/types";
  *
  * Once a bank is connected, balances and transactions are the user's real
  * data. A new user without banks sees sample data so the dashboard isn't
- * empty. Recurring payments stay sample until Phase 6 detects real ones.
+ * empty. Recurring bills come from detection (Phase 6) plus anything the
+ * user added by hand.
  */
 export async function getDashboardData(userId: string, period: Period) {
   const today = todayISO();
   const sample = getSampleDataset(today);
   const range = periodRange(period, today);
 
-  const realAccounts = await getUserAccounts(userId);
+  const [realAccounts, recurringRows] = await Promise.all([getUserAccounts(userId), getRecurringItems(userId, today)]);
   const isLive = realAccounts.length > 0;
+
+  // Items the user added by hand count even before a bank is connected.
+  const realRecurring = recurringRows.filter((r) => r.isActive && !r.isDismissed);
+  const useRealRecurring = isLive || realRecurring.length > 0;
+  const recurring = useRealRecurring ? realRecurring : sample.recurring;
 
   // 12 full months back covers the longest chart (the "year" view).
   const transactions = isLive
@@ -51,8 +58,6 @@ export async function getDashboardData(userId: string, period: Period) {
 
   return {
     isLive,
-    /** Recurring/upcoming payments are still sample data (Phase 6). */
-    isSampleRecurring: true,
     hasTransactions: transactions.length > 0,
     today,
     period,
@@ -65,8 +70,8 @@ export async function getDashboardData(userId: string, period: Period) {
     categories: spendingByCategory(transactions, range),
     largestExpenses: largestExpenses(transactions, range, 5),
     recentTransactions: transactions.slice(0, 8),
-    upcoming: upcomingPayments(sample.recurring, today, 30),
-    recurringTotals: summarizeRecurring(sample.recurring),
+    upcoming: upcomingPayments(recurring, today),
+    recurringTotals: summarizeRecurring(recurring),
     loans,
   };
 }

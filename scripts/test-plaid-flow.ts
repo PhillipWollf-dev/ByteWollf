@@ -3,7 +3,8 @@
  * without the browser: creates a test user, connects First Platypus Bank,
  * checks the encrypted token and saved accounts, verifies duplicate
  * protection, exercises account sync (Phase 4) and transaction sync
- * (Phase 5), then disconnects and cleans up.
+ * (Phase 5) and recurring detection (Phase 6), then disconnects and
+ * cleans up.
  *
  * Run:  npm run test:plaid
  * (needs PLAID_* and TOKEN_ENCRYPTION_KEY in .env, PLAID_ENV="sandbox")
@@ -202,6 +203,75 @@ async function main() {
       GROUP BY "plaidTransactionId" HAVING COUNT(*) > 1) d`;
     check(Number(dupes[0]!.n) === 0, "still no duplicate transactions after more syncs");
 
+    // 8. Phase 6: recurring detection
+    const rec = await import("@/lib/finance/recurring");
+    const scan = await rec.refreshRecurringStreams(user.id);
+    const streams = await rec.getRecurringItems(user.id);
+    for (const s of streams) console.log(`      ${s.isIncome ? "in " : "out"} ${s.frequency.padEnd(8)} ${String(s.averageAmount).padStart(8)}  ${s.name}`);
+    check(scan.detected > 0 && streams.length === scan.detected, `recurring items detected (${scan.detected})`);
+    const findStream = (name: string) => streams.find((s) => s.name.toLowerCase().includes(name));
+    check(findStream("spotify")?.frequency === "MONTHLY" && findStream("netflix")?.frequency === "MONTHLY", "monthly subscriptions detected (Spotify, Netflix)");
+    const payroll = findStream("sweetgreen");
+    check(payroll?.isIncome === true && payroll.frequency === "WEEKLY", "weekly paycheck detected as income");
+    check(streams.every((s) => s.nextDate === null || s.nextDate > s.lastDate!), "next dates are after the last payment");
+    const loanAccountIds = new Set(
+      (await prisma.financialAccount.findMany({ where: { userId: user.id, type: "LOAN" }, select: { id: true } })).map((a) => a.id),
+    );
+    check(streams.every((s) => !loanAccountIds.has(s.accountId ?? "")), "loan-account activity is never a recurring bill");
+
+    await rec.refreshRecurringStreams(user.id);
+    check((await prisma.recurringStream.count({ where: { userId: user.id } })) === streams.length, "scanning again creates no duplicates");
+
+    // The user's edits survive re-scans
+    const netflix = findStream("netflix")!;
+    const edit = { name: "My Netflix", amount: 22, isIncome: false, frequency: "MONTHLY" as const, category: "ENTERTAINMENT" as const };
+    check((await rec.updateRecurring("someone-else", netflix.id, edit)) === false, "other users cannot edit a recurring item");
+    check(await rec.updateRecurring(user.id, netflix.id, edit), "recurring item edited");
+    await rec.refreshRecurringStreams(user.id);
+    const edited = await prisma.recurringStream.findUniqueOrThrow({ where: { id: netflix.id } });
+    check(edited.name === "My Netflix" && Number(edited.averageAmount) === 22 && edited.userModified, "edits are kept after a re-scan");
+    check(await rec.revertRecurring(user.id, netflix.id), "undo my changes");
+    check((await prisma.recurringStream.findUniqueOrThrow({ where: { id: netflix.id } })).name === netflix.name, "undo restores the detected values");
+
+    // Dismissed items stay dismissed
+    const spotify = findStream("spotify")!;
+    check((await rec.setRecurringDismissed("someone-else", spotify.id, true)) === false, "other users cannot dismiss it");
+    check(await rec.setRecurringDismissed(user.id, spotify.id, true), "marked as not recurring");
+    await rec.refreshRecurringStreams(user.id);
+    check((await prisma.recurringStream.findUniqueOrThrow({ where: { id: spotify.id } })).isDismissed, "dismissed item stays dismissed after a re-scan");
+
+    // Manual items
+    const bank = await prisma.financialAccount.findFirstOrThrow({ where: { userId: user.id, type: "DEPOSITORY", isHidden: false } });
+    const rentId = await rec.createManualRecurring(user.id, {
+      name: "Rent", amount: 1500, isIncome: false, frequency: "MONTHLY", category: "RENT_AND_UTILITIES",
+      nextDate: "2026-01-01", accountId: bank.id,
+    });
+    const rent = (await rec.getRecurringItems(user.id)).find((s) => s.id === rentId);
+    const { todayISO } = await import("@/lib/dates");
+    check(rent?.source === "MANUAL" && rent.nextDate! >= todayISO() && rent.nextDate!.endsWith("-01"), "manual item added; its date rolls forward to the next 1st");
+    let foreignAccountRejected = false;
+    try {
+      await rec.createManualRecurring("someone-else", { ...edit, nextDate: "2027-01-01", accountId: bank.id });
+    } catch (error) {
+      foreignAccountRejected = error instanceof rec.RecurringInputError;
+    }
+    check(foreignAccountRejected, "manual items can't use another user's account");
+    check((await rec.deleteManualRecurring("someone-else", rentId)) === false, "other users cannot delete it");
+    await rec.refreshRecurringStreams(user.id);
+    check((await prisma.recurringStream.count({ where: { id: rentId } })) === 1, "re-scans never touch manual items");
+    check(await rec.deleteManualRecurring(user.id, rentId), "manual item deleted");
+    check((await rec.deleteManualRecurring(user.id, netflix.id)) === false, "detected items can't be deleted, only dismissed");
+
+    // Hiding an account removes its bills from Recurring (until it's shown again)
+    const onChecking = (await rec.getRecurringItems(user.id)).filter((s) => s.accountId === bank.id && !s.isDismissed);
+    await setAccountHidden(user.id, bank.id, true);
+    await rec.refreshRecurringStreams(user.id);
+    const afterHide = await prisma.recurringStream.count({ where: { userId: user.id, accountId: bank.id, isDismissed: false } });
+    await setAccountHidden(user.id, bank.id, false);
+    await rec.refreshRecurringStreams(user.id);
+    const afterShow = await prisma.recurringStream.count({ where: { userId: user.id, accountId: bank.id, isDismissed: false } });
+    check(onChecking.length > 0 && afterHide === 0 && afterShow === onChecking.length, "hidden account's items drop out and come back");
+
     // Expired login → LOGIN_REQUIRED → update-mode link token
     await plaid.sandbox.resetItemLogin({ access_token: decryptSecret(stored.encryptedAccessToken) });
     let loginError: string | undefined;
@@ -220,10 +290,13 @@ async function main() {
     check((await items.createUpdateLinkToken(user.id, stored.id))?.startsWith("link-sandbox-") === true, "reconnect (update mode) link token created");
     check((await items.createUpdateLinkToken("someone-else", stored.id)) === null, "other users cannot get a reconnect token");
 
-    // 8. Disconnect
+    // 9. Disconnect
     check(await items.disconnectItem(user.id, stored.id), "disconnect succeeded");
     check((await prisma.financialAccount.count({ where: { userId: user.id } })) === 0, "accounts removed by cascade");
     check((await prisma.transaction.count({ where: { userId: user.id } })) === 0, "transactions removed by cascade");
+    await rec.refreshRecurringStreams(user.id); // the disconnect action does this
+    const leftover = await prisma.recurringStream.findMany({ where: { userId: user.id } });
+    check(leftover.every((s) => s.isDismissed && !s.isActive), "detected items removed after disconnect (dismissed ones remembered)");
     let revoked = false;
     try {
       await plaid.accounts.get({ access_token: decryptSecret(stored.encryptedAccessToken) });
