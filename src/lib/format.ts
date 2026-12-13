@@ -125,3 +125,15 @@ const rateFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maxim
 export function formatRate(percent: number) {
   return `${rateFmt.format(percent)}%`;
 }
+
+const monthShortYearFmt = new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
+
+/** "Jan ’26" — month labels on charts that span more than one year. */
+export function formatMonthShortYear(iso: string) {
+  return monthShortYearFmt.format(parseISODate(iso)).replace(" ", " ’");
+}
+
+/** "Nov 30, 2026" */
+export function formatLongDate(iso: string) {
+  return longDateFmt.format(parseISODate(iso));
+}

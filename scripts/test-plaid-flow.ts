@@ -323,6 +323,31 @@ async function main() {
     check((await debtsLib.deleteManualDebt("someone-else", familyLoanId)) === false, "other users cannot delete it");
     check((await debtsLib.deleteManualDebt(user.id, autoLoan.id)) === false, "bank debts can't be deleted (hide the account instead)");
 
+    // 9b. Phase 8: reports
+    const { getReportData } = await import("@/lib/finance/report-data");
+    const { getDashboardData } = await import("@/lib/finance/dashboard");
+    const report = await getReportData(user.id, { range: "24m" });
+    const dashboard = await getDashboardData(user.id, "month");
+    check(report.isLive && report.hasHistory, "report uses the user's real data");
+    check(
+      Math.abs(report.history.at(-1)!.netWorth - dashboard.balances.netWorth) < 0.005,
+      "today's net worth matches the dashboard (manual debt included)",
+    );
+    const counted = { userId: user.id, account: { isHidden: false } };
+    const between = { gte: new Date(`${report.range.start}T00:00:00Z`), lte: new Date(`${report.range.end}T00:00:00Z`) };
+    const incomeSum = await prisma.transaction.aggregate({ _sum: { amount: true }, where: { ...counted, flow: "INCOME", date: between } });
+    check(Math.abs(report.summary.income - Number(incomeSum._sum.amount ?? 0)) < 0.005, "report income equals the database total");
+    const categorySum = report.categories.reduce((s, c) => s + c.amount, 0);
+    check(categorySum >= report.summary.spending - 0.005, "categories cover all spending");
+    const accountsNow = await getUserAccounts(user.id);
+    check(
+      report.accountChanges.every((a) => a.end === accountsNow.find((x) => x.id === a.id)?.currentBalance),
+      "every account's history ends at today's balance",
+    );
+    console.log(`      24 months: income ${report.summary.income}, spending ${report.summary.spending}, ${report.categories.length} categories`);
+    check(!(await getReportData("someone-else", {})).isLive, "other users get sample data, not this user's");
+    check((await getReportData(user.id, { range: "'; DROP TABLE" })).range.key === "12m", "bad range input falls back safely");
+
     // Expired login → LOGIN_REQUIRED → update-mode link token
     await plaid.sandbox.resetItemLogin({ access_token: decryptSecret(stored.encryptedAccessToken) });
     let loginError: string | undefined;

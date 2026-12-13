@@ -5,8 +5,9 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL + Prisma and Better Aut
 Banks connect through Plaid (Sandbox for development); balances and transactions stay in
 sync, and you can search, filter and re-categorize every transaction. Recurring bills,
 subscriptions and paychecks are detected automatically, and loans and credit cards show
-their rates, payments and payoff dates, with a payoff planner. Without a connected bank
-the dashboard shows sample data.
+their rates, payments and payoff dates, with a payoff planner. Reports chart cash flow,
+spending trends and net worth over any period. Without a connected bank the app shows
+sample data.
 
 ![ByteWollf dashboard](docs/screenshots/dashboard-dark.png)
 
@@ -14,8 +15,9 @@ the dashboard shows sample data.
 > then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption),
 > [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts),
 > [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters),
-> [`docs/phase-6-guide.md`](docs/phase-6-guide.md) (recurring detection, manual bills) and
-> [`docs/phase-7-guide.md`](docs/phase-7-guide.md) (loans & debt, Plaid Liabilities, payoff planner).
+> [`docs/phase-6-guide.md`](docs/phase-6-guide.md) (recurring detection, manual bills),
+> [`docs/phase-7-guide.md`](docs/phase-7-guide.md) (loans & debt, Plaid Liabilities, payoff planner) and
+> [`docs/phase-8-guide.md`](docs/phase-8-guide.md) (reports, balance history, net worth over time).
 
 ## Quick start
 
@@ -58,9 +60,10 @@ with `user_transactions_dynamic` and any password (lots of realistic transaction
 | `npm run db:deploy`  | Apply existing migrations (production / CI)               |
 | `npm run db:studio`  | Browse the database in Prisma Studio                      |
 | `npm run test:plaid` | End-to-end check of the Plaid flow against Sandbox        |
-| `npm run test:unit`  | All unit tests (recurring detection + payoff math)        |
+| `npm run test:unit`  | All unit tests (recurring detection, payoff math, reports) |
 | `npm run test:recurring` | Unit tests for recurring detection (no database needed) |
 | `npm run test:payoff` | Unit tests for the debt payoff math                       |
+| `npm run test:reports` | Unit tests for the report calculations                  |
 | `npm run sandbox:reset-login` | Sandbox only: expire a bank login to test Reconnect |
 
 ## Project structure
@@ -81,7 +84,7 @@ src/
       transactions/        Search, filters, re-categorize; actions.ts = category server action
       recurring/           Detected + manual bills and income; actions.ts = edit/hide/add
       loans/               Debts, payoff planner; actions.ts = add/edit/delete debts
-      reports/             Placeholder for a later phase
+      reports/             Cash flow, spending trends, net worth & balance history
       settings/
     api/auth/[...all]/     Better Auth HTTP endpoints
   components/
@@ -92,6 +95,7 @@ src/
     transactions/          Filter bar, transaction list, category picker, merchant logo
     recurring/             Recurring list, add/edit dialog, item menu
     loans/                 Debt list, add/edit dialog, payoff planner
+    reports/               Report charts (Recharts), range picker, report tables
     auth/ settings/
   lib/
     env.ts                 Validated server environment variables
@@ -103,13 +107,14 @@ src/
     plaid/                 Plaid client, errors, connect/disconnect, account, transaction and
                            liabilities sync (server-only)
     finance/               Types, calculations, categories, accounts, transactions, recurring
-                           (+ recurring-detection.ts, pure), debts, payoff.ts (pure), sample
-                           data, dashboard loader
+                           (+ recurring-detection.ts, pure), debts, payoff.ts (pure),
+                           reports.ts (pure) + report-data.ts, sample data, dashboard loader
   generated/prisma/        Generated Prisma client (git-ignored)
 scripts/
   test-plaid-flow.ts       Sandbox integration test (npm run test:plaid)
   test-recurring.ts        Recurring detection unit tests (npm run test:recurring)
   test-payoff.ts           Payoff math unit tests (npm run test:payoff)
+  test-reports.ts          Report calculation unit tests (npm run test:reports)
   sandbox-reset-login.ts   Simulate an expired bank login (Sandbox only)
 ```
 
@@ -121,6 +126,6 @@ scripts/
 - [x] **Phase 5** — Transactions sync, search, filters & categories
 - [x] **Phase 6** — Recurring bills, subscriptions & income
 - [x] **Phase 7** — Loans & debt, Plaid Liabilities, payoff planner
-- [ ] Phase 8 — Reports
+- [x] **Phase 8** — Reports: cash flow, spending trends, net worth & balance history
 - [ ] Phase 9 — Background sync (Inngest) & webhooks
 - [ ] Phase 10 — Security review & deployment
