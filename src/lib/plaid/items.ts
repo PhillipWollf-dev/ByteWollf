@@ -29,6 +29,20 @@ import { plaidErrorCode } from "@/lib/plaid/errors";
  *  We deliberately do NOT request Auth (account & routing numbers): this
  *  app never moves money, so it shouldn't hold that data.
  */
+/**
+ * Optional URLs on every link token:
+ * - webhook (Phase 9): where Plaid tells us about new transactions and
+ *   connection problems.
+ * - redirect_uri (Phase 10): where banks that sign in with OAuth (Chase,
+ *   Wells Fargo, …) send the user back to — our /oauth-return page.
+ */
+function linkUrls() {
+  return {
+    ...(env.PLAID_WEBHOOK_URL ? { webhook: env.PLAID_WEBHOOK_URL } : {}),
+    ...(env.PLAID_REDIRECT_URI ? { redirect_uri: env.PLAID_REDIRECT_URI } : {}),
+  };
+}
+
 export async function createLinkToken(userId: string): Promise<string> {
   const response = await getPlaidClient().link.createToken({
     client_name: APP_NAME,
@@ -38,8 +52,7 @@ export async function createLinkToken(userId: string): Promise<string> {
     products: ["transactions"],
     optional_products: ["liabilities"],
     transactions: { days_requested: 730 }, // ask for up to 2 years of history
-    // Phase 9: where Plaid tells us about new transactions and connection problems.
-    ...(env.PLAID_WEBHOOK_URL ? { webhook: env.PLAID_WEBHOOK_URL } : {}),
+    ...linkUrls(),
   });
   return response.link_token;
 }
@@ -67,7 +80,7 @@ export async function createUpdateLinkToken(userId: string, itemId: string): Pro
     country_codes: ["US"],
     user: { client_user_id: userId },
     access_token: decryptSecret(item.encryptedAccessToken),
-    ...(env.PLAID_WEBHOOK_URL ? { webhook: env.PLAID_WEBHOOK_URL } : {}),
+    ...linkUrls(),
   });
   return response.link_token;
 }
@@ -184,6 +197,18 @@ export async function disconnectItem(userId: string, itemId: string): Promise<bo
     prisma.plaidItem.delete({ where: { id: item.id } }),
   ]);
   return true;
+}
+
+/**
+ * Disconnects every bank for a user — used when they delete their account.
+ * Each access token is revoked at Plaid first, so no connection outlives
+ * the account. Throws (and deletes nothing more) if Plaid can't be reached;
+ * the caller should then abort the account deletion and let the user retry.
+ */
+export async function disconnectAllItems(userId: string): Promise<number> {
+  const items = await prisma.plaidItem.findMany({ where: { userId }, select: { id: true } });
+  for (const item of items) await disconnectItem(userId, item.id);
+  return items.length;
 }
 
 // ── Read model for the Accounts page ───────────────────────────────────

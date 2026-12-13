@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound, LoaderCircle } from "lucide-react";
 import { usePlaidLink, type PlaidLinkOnExit, type PlaidLinkOnSuccess } from "react-plaid-link";
 import { toast } from "sonner";
-import { completeReconnectAction, createUpdateLinkTokenAction } from "@/app/(app)/accounts/actions";
+import { createUpdateLinkTokenAction } from "@/app/(app)/accounts/actions";
+import { clearPendingLink, finishReconnect, savePendingLink } from "@/components/accounts/plaid-link-flow";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -22,14 +23,14 @@ export function ReconnectButton({ itemId, institutionName }: { itemId: string; i
 
   const onSuccess = useCallback<PlaidLinkOnSuccess>(async () => {
     setLinkToken(null);
-    const result = await completeReconnectAction(itemId);
+    clearPendingLink();
+    await finishReconnect(itemId, institutionName);
     setBusy(false);
-    if (result.ok) toast.success(`${institutionName} is reconnected`);
-    else toast.error(result.error);
   }, [itemId, institutionName]);
 
   const onExit = useCallback<PlaidLinkOnExit>((error) => {
     setLinkToken(null);
+    clearPendingLink();
     setBusy(false);
     if (error) toast.error(error.display_message || "Reconnecting didn't finish. Please try again.");
   }, []);
@@ -48,6 +49,7 @@ export function ReconnectButton({ itemId, institutionName }: { itemId: string; i
       setBusy(false);
       return;
     }
+    savePendingLink({ mode: "reconnect", linkToken: result.data.linkToken, itemId, institutionName });
     setLinkToken(result.data.linkToken);
   }
 

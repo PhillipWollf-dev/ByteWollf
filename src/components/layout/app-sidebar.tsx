@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/brand";
 import { mainNav, secondaryNav, type NavItem } from "@/components/layout/nav-items";
-import { UserMenu } from "@/components/layout/user-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -20,7 +19,8 @@ import {
 } from "@/components/ui/sidebar";
 
 type Props = {
-  user: { name: string; email: string; image?: string | null };
+  /** The signed-in user's menu, streamed in by the layout once the session is verified. */
+  userMenu: React.ReactNode;
 };
 
 /**
@@ -28,7 +28,7 @@ type Props = {
  * page (`usePathname`) and closes the mobile drawer after navigating.
  * On small screens shadcn's Sidebar automatically renders as a sheet.
  */
-export function AppSidebar({ user }: Props) {
+export function AppSidebar({ userMenu }: Props) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
 
@@ -66,7 +66,7 @@ export function AppSidebar({ user }: Props) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <UserMenu user={user} />
+        {userMenu}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

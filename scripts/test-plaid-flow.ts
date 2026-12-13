@@ -438,6 +438,56 @@ async function main() {
       "old due dates from the bank roll forward (marked as estimates)",
     );
     check(await items.disconnectItem(user.id, good.itemId), "second connection disconnected");
+
+    // 12. Phase 10: deleting an account revokes its banks at Plaid first.
+    //     Goes through Better Auth's real /delete-user endpoint (password
+    //     re-check + our beforeDelete hook), like Settings → Delete account.
+    const { auth } = await import("@/lib/auth");
+    const password = "phase-10-delete-check-pw";
+    const signUp = await auth.api.signUpEmail({
+      body: { name: "  Delete Me  ", email: `plaid-delete-${Date.now()}@example.com`, password },
+      returnHeaders: true,
+    });
+    const doomedId = signUp.response.user.id;
+    check(signUp.response.user.name === "Delete Me", "names are trimmed on the server");
+    const cookie = signUp.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const doomedItem = await items.connectItem(doomedId, await newPublicToken());
+    const doomedToken = decryptSecret(
+      (await prisma.plaidItem.findUniqueOrThrow({ where: { id: doomedItem.itemId } })).encryptedAccessToken,
+    );
+
+    let wrongPasswordRejected = false;
+    try {
+      await auth.api.deleteUser({ body: { password: "not-the-password" }, headers: new Headers({ cookie }) });
+    } catch {
+      wrongPasswordRejected = true;
+    }
+    check(
+      wrongPasswordRejected && (await prisma.user.count({ where: { id: doomedId } })) === 1,
+      "account deletion needs the correct password",
+    );
+
+    await auth.api.deleteUser({ body: { password }, headers: new Headers({ cookie }) });
+    check((await prisma.user.count({ where: { id: doomedId } })) === 0, "account deleted");
+    check(
+      (await prisma.plaidItem.count({ where: { userId: doomedId } })) +
+        (await prisma.financialAccount.count({ where: { userId: doomedId } })) +
+        (await prisma.transaction.count({ where: { userId: doomedId } })) +
+        (await prisma.session.count({ where: { userId: doomedId } })) ===
+        0,
+      "all of the user's data and sessions are gone",
+    );
+    let revokedAtPlaid = false;
+    try {
+      await plaid.accounts.get({ access_token: doomedToken });
+    } catch (error) {
+      const { plaidErrorCode } = await import("@/lib/plaid/errors");
+      revokedAtPlaid = ["ITEM_NOT_FOUND", "INVALID_ACCESS_TOKEN"].includes(plaidErrorCode(error) ?? "");
+    }
+    check(revokedAtPlaid, "the bank's access token was revoked at Plaid");
   } finally {
     await prisma.user.delete({ where: { id: user.id } });
     await prisma.$disconnect();

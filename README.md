@@ -7,7 +7,9 @@ sync, and you can search, filter and re-categorize every transaction. Recurring 
 subscriptions and paychecks are detected automatically, and loans and credit cards show
 their rates, payments and payoff dates, with a payoff planner. Reports chart cash flow,
 spending trends and net worth over any period. Background jobs (Inngest) and Plaid webhooks
-keep everything up to date without opening the app. Without a connected bank the app shows
+keep everything up to date without opening the app. Settings covers your profile, password,
+connected banks and full account deletion. The app ships with security headers, rate limits,
+encrypted tokens and a Vercel deployment guide. Without a connected bank the app shows
 sample data.
 
 ![ByteWollf dashboard](docs/screenshots/dashboard-dark.png)
@@ -18,8 +20,9 @@ sample data.
 > [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters),
 > [`docs/phase-6-guide.md`](docs/phase-6-guide.md) (recurring detection, manual bills),
 > [`docs/phase-7-guide.md`](docs/phase-7-guide.md) (loans & debt, Plaid Liabilities, payoff planner),
-> [`docs/phase-8-guide.md`](docs/phase-8-guide.md) (reports, balance history, net worth over time) and
-> [`docs/phase-9-guide.md`](docs/phase-9-guide.md) (background sync with Inngest, Plaid webhooks).
+> [`docs/phase-8-guide.md`](docs/phase-8-guide.md) (reports, balance history, net worth over time),
+> [`docs/phase-9-guide.md`](docs/phase-9-guide.md) (background sync with Inngest, Plaid webhooks) and
+> [`docs/phase-10-guide.md`](docs/phase-10-guide.md) (security review, Settings, **deploying to Vercel**).
 
 ## Quick start
 
@@ -58,6 +61,7 @@ with `user_transactions_dynamic` and any password (lots of realistic transaction
 | -------------------- | --------------------------------------------------------- |
 | `npm run dev`        | Development server with hot reload                        |
 | `npm run build`      | Generate Prisma client + production build                 |
+| `npm run vercel-build` | What Vercel runs: build + apply database migrations     |
 | `npm start`          | Run the production build                                  |
 | `npm run lint`       | ESLint                                                    |
 | `npm run typecheck`  | TypeScript, no output                                     |
@@ -80,20 +84,22 @@ with `user_transactions_dynamic` and any password (lots of realistic transaction
 prisma/
   schema.prisma            Database models (auth + financial data)
   migrations/              SQL migrations, committed to git
-prisma.config.ts           Prisma CLI config (schema path, DATABASE_URL)
+prisma.config.ts           Prisma CLI config (schema path, DATABASE_URL / DATABASE_URL_UNPOOLED)
+next.config.ts             Next.js config + security headers (CSP, HSTS, …)
 src/
   proxy.ts                 Fast redirect of signed-out visitors (Next.js "proxy", formerly middleware)
   app/
     layout.tsx             Root: fonts, theme, toasts
     (auth)/                Signed-out pages: /sign-in, /sign-up
-    (app)/                 Signed-in pages; layout verifies the session
+    (app)/                 Signed-in pages; each page verifies the session (requireUser)
       dashboard/           Overview (real data once a bank is connected)
       accounts/            Connected banks; actions.ts = server actions for Plaid
       transactions/        Search, filters, re-categorize; actions.ts = category server action
       recurring/           Detected + manual bills and income; actions.ts = edit/hide/add
       loans/               Debts, payoff planner; actions.ts = add/edit/delete debts
       reports/             Cash flow, spending trends, net worth & balance history
-      settings/
+      settings/            Profile, password, connected banks, sessions, delete account
+      oauth-return/        Where OAuth banks send you back to finish Plaid Link
     api/auth/[...all]/     Better Auth HTTP endpoints
     api/inngest/           Endpoint Inngest calls to run background jobs (signed in production)
     api/plaid/webhook/     Plaid webhooks (signature-verified)
@@ -101,12 +107,13 @@ src/
     ui/                    shadcn/ui components (generated, editable)
     layout/                Sidebar, header, user menu, theme toggle
     dashboard/             Dashboard widgets
-    accounts/              Connect/Reconnect (Plaid Link), institution card, refresh, hide, disconnect
+    accounts/              Connect/Reconnect (Plaid Link + OAuth resume), institution card, refresh, hide, disconnect
     transactions/          Filter bar, transaction list, category picker, merchant logo
     recurring/             Recurring list, add/edit dialog, item menu
     loans/                 Debt list, add/edit dialog, payoff planner
     reports/               Report charts (Recharts), range picker, report tables
-    auth/ settings/
+    auth/                  Sign-in / sign-up form
+    settings/              Profile, password and delete-account forms
   inngest/                 Inngest client, events and background jobs (scheduled + per-bank sync)
   lib/
     env.ts                 Validated server environment variables
@@ -141,4 +148,4 @@ scripts/
 - [x] **Phase 7** — Loans & debt, Plaid Liabilities, payoff planner
 - [x] **Phase 8** — Reports: cash flow, spending trends, net worth & balance history
 - [x] **Phase 9** — Background sync (Inngest) & Plaid webhooks; new wolf logo
-- [ ] Phase 10 — Security review & deployment
+- [x] **Phase 10** — Security review, complete Settings (incl. account deletion), security headers, OAuth banks, deployment guide

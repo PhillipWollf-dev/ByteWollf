@@ -40,3 +40,16 @@ export function AppShellSkeleton() {
     </div>
   );
 }
+
+/** Placeholder for the sidebar's user menu while the session is checked. */
+export function UserMenuSkeleton() {
+  return (
+    <div className="flex items-center gap-2 p-2" aria-hidden>
+      <Skeleton className="size-8 shrink-0 rounded-lg" />
+      <div className="flex flex-1 flex-col gap-1.5 group-data-[collapsible=icon]:hidden">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3 w-32" />
+      </div>
+    </div>
+  );
+}

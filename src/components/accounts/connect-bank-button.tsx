@@ -4,11 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, Plus } from "lucide-react";
 import { usePlaidLink, type PlaidLinkOnExit, type PlaidLinkOnSuccess } from "react-plaid-link";
 import { toast } from "sonner";
-import {
-  createLinkTokenAction,
-  exchangePublicTokenAction,
-  importTransactionsAction,
-} from "@/app/(app)/accounts/actions";
+import { createLinkTokenAction } from "@/app/(app)/accounts/actions";
+import { clearPendingLink, finishConnect, savePendingLink } from "@/components/accounts/plaid-link-flow";
 import { Button } from "@/components/ui/button";
 
 type Props = Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "className"> & {
@@ -23,6 +20,7 @@ type Props = Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "cla
  *  3. Plaid gives us a temporary public token → we send it to our server,
  *     which exchanges it for the permanent (encrypted) access token.
  *  4. We ask the server to import the transaction history.
+ * Banks that use OAuth may finish on /oauth-return instead (see plaid-link-flow.ts).
  */
 export function ConnectBankButton({ label = "Connect a bank", variant, size, className }: Props) {
   const [linkToken, setLinkToken] = useState<string | null>(null);
@@ -30,46 +28,14 @@ export function ConnectBankButton({ label = "Connect a bank", variant, size, cla
 
   const onSuccess = useCallback<PlaidLinkOnSuccess>(async (publicToken) => {
     setLinkToken(null);
-    if (!publicToken) {
-      setBusy(false);
-      toast.error("The bank connection didn't finish. Please try again.");
-      return;
-    }
-    const result = await exchangePublicTokenAction(publicToken);
+    clearPendingLink();
+    await finishConnect(publicToken);
     setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
-    }
-    const { itemId, institutionName, accountCount } = result.data;
-    toast.success(`Connected ${institutionName}`, {
-      description: `${accountCount} ${accountCount === 1 ? "account" : "accounts"} added.`,
-    });
-
-    // 4. Import transaction history. Plaid may need a few seconds to prepare it.
-    const importing = toast.loading("Importing transactions…", {
-      description: "This usually takes a few seconds.",
-    });
-    const imported = await importTransactionsAction(itemId);
-    if (!imported.ok) {
-      toast.error(imported.error, { id: importing, description: undefined });
-    } else if (imported.data.added > 0) {
-      toast.success(`Imported ${imported.data.added.toLocaleString()} transactions`, {
-        id: importing,
-        description: imported.data.historyComplete
-          ? "Recurring bills and paychecks were detected too."
-          : "Older history is still on its way. Click Refresh in a minute or two to get it.",
-      });
-    } else {
-      toast.info("Transactions are still being prepared", {
-        id: importing,
-        description: "Click Refresh on the Accounts page in a minute or two.",
-      });
-    }
   }, []);
 
   const onExit = useCallback<PlaidLinkOnExit>((error) => {
     setLinkToken(null);
+    clearPendingLink();
     setBusy(false);
     // `error` is null when the user simply closed the window.
     if (error) toast.error(error.display_message || "The bank connection didn't finish. Please try again.");
@@ -90,6 +56,8 @@ export function ConnectBankButton({ label = "Connect a bank", variant, size, cla
       setBusy(false);
       return;
     }
+    // Kept for /oauth-return, in case the bank's sign-in leaves this page.
+    savePendingLink({ mode: "connect", linkToken: result.data.linkToken });
     setLinkToken(result.data.linkToken);
   }
 

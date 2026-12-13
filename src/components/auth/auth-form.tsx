@@ -97,6 +97,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <CardContent>
         <form onSubmit={onSubmit} noValidate>
           <FieldGroup>
+            {!isSignUp && searchParams.get("deleted") === "1" && (
+              <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+                Your account and all of its data have been deleted.
+              </p>
+            )}
             {isSignUp && (
               <Field data-invalid={Boolean(fieldErrors.name)}>
                 <FieldLabel htmlFor="name">Name</FieldLabel>
