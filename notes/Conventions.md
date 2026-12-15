@@ -2,7 +2,7 @@
 title: Conventions
 tags: [bytewollf, conventions, workflow]
 status: active
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Conventions
@@ -130,7 +130,10 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 
 ### Keeping the notes current
 
-- Read [[_index]] at the start of every task.
+- **Pull first** (`git pull`). The owner edits notes in Obsidian, and those edits are
+  auto-committed to `main` as `vault: notes update <timestamp>`.
+- Read [[_index]] at the start of every task. This is a standing instruction from the owner
+  (2026-12-15): read the index before each task and keep the notes updated.
 - **Whenever a decision is made**, add a numbered entry to [[Decisions]]. Supersede old
   entries; don't rewrite them. Then update the note it affects: [[Architecture]] for
   structure, this note for how-we-work, [[Roadmap]] for status.
@@ -140,6 +143,8 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
   - `status` is `active` (maintained), `draft` or `archived`.
 - Link notes with `[[wikilinks]]`. Link repo files with relative Markdown links
   (`../docs/…`).
+- Commit note changes together with the code change they describe, and push them, so the
+  owner's vault picks them up on its next pull.
 
 ## Working with the owner
 

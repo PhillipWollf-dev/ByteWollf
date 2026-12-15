@@ -2,7 +2,7 @@
 title: Decisions
 tags: [bytewollf, decisions, adr]
 status: active
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Decisions
@@ -249,3 +249,7 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   person's Obsidian settings stay local. In Obsidian, add `node_modules`, `.next` and
   `src/generated` under Settings → Files and links → Excluded files, to keep them out of
   search and the graph.
+- **How it's enforced:** `CLAUDE.md` contains `@AGENTS.md` (added by the owner on 2026-12-15),
+  so every Claude Code session loads the "read the notes first" rule automatically. On
+  2026-12-15 the owner reaffirmed it as a standing instruction: "read notes/_index.md before
+  each task and keep the notes updated."
