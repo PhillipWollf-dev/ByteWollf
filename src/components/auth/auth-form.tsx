@@ -69,13 +69,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
     if (error) {
       setPending(false);
-      // Keep sign-in errors generic so we don't reveal which emails exist.
+      // Keep sign-in errors generic so we don't reveal which emails exist. A server
+      // failure says nothing about the account, so it gets its own message.
       setFormError(
         error.status === 429
           ? "Too many attempts. Please wait a minute and try again."
-          : isSignUp
-            ? (error.message ?? "Could not create your account.")
-            : "Incorrect email or password.",
+          : error.status >= 500
+            ? "The server had a problem, so we couldn’t check your details. Please try again shortly."
+            : isSignUp
+              ? (error.message ?? "Could not create your account.")
+              : "Incorrect email or password.",
       );
       return;
     }
