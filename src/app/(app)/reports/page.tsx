@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownCircle, ArrowUpCircle, Info, PiggyBank, TrendingUp } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, PiggyBank, TrendingUp } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Money } from "@/components/money";
+import { Notice } from "@/components/notice";
 import { AccountBalanceChart, NetWorthChart } from "@/components/reports/balance-charts";
 import { CashFlowReportChart } from "@/components/reports/cash-flow-report-chart";
 import { RangePicker } from "@/components/reports/range-picker";
@@ -297,14 +298,5 @@ function Disclosure({ label, children }: { label: string; children: React.ReactN
       </summary>
       <div className="border-t px-2 pb-2">{children}</div>
     </details>
-  );
-}
-
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm">
-      <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-      <p>{children}</p>
-    </div>
   );
 }

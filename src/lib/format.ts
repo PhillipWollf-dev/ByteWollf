@@ -2,18 +2,19 @@ import { parseISODate } from "@/lib/dates";
 
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
-/** $1,234.56 — formatter instances are cached because creating them is slow. */
+/** $1,234.56, or $1,235 with `whole` (for estimates) — formatter instances are cached because creating them is slow. */
 export function formatCurrency(
   amount: number,
-  { currency = "USD", signed = false }: { currency?: string; signed?: boolean } = {},
+  { currency = "USD", signed = false, whole = false }: { currency?: string; signed?: boolean; whole?: boolean } = {},
 ) {
-  const key = `${currency}:${signed}`;
+  const key = `${currency}:${signed}:${whole}`;
   let fmt = currencyFormatters.get(key);
   if (!fmt) {
     fmt = new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
       signDisplay: signed ? "exceptZero" : "auto",
+      ...(whole ? { maximumFractionDigits: 0 } : {}),
     });
     currencyFormatters.set(key, fmt);
   }

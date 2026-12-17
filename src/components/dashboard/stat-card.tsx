@@ -13,14 +13,17 @@ const toneStyles: Record<Tone, string> = {
 
 type Props = {
   label: string;
-  amount: number;
+  /** null shows "—", for a figure that doesn't apply. */
+  amount: number | null;
+  /** Drop the cents, for estimates. */
+  whole?: boolean;
   icon: LucideIcon;
   tone?: Tone;
   footnote?: React.ReactNode;
 };
 
 /** Headline number tile: label, big amount, optional supporting line. */
-export function StatCard({ label, amount, icon: Icon, tone = "neutral", footnote }: Props) {
+export function StatCard({ label, amount, whole, icon: Icon, tone = "neutral", footnote }: Props) {
   return (
     <Card className="gap-0">
       <CardContent className="flex flex-col gap-3">
@@ -31,7 +34,7 @@ export function StatCard({ label, amount, icon: Icon, tone = "neutral", footnote
           </span>
         </div>
         <div className="tabular text-2xl font-semibold tracking-tight md:text-[1.7rem]">
-          {formatCurrency(amount)}
+          {amount === null ? "—" : formatCurrency(amount, { whole })}
         </div>
         {footnote && <div className="text-xs text-muted-foreground">{footnote}</div>}
       </CardContent>
