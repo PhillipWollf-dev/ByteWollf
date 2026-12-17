@@ -247,6 +247,23 @@ function amountClusters(txs: DetectionTransaction[]): DetectionTransaction[][] {
   return clusters;
 }
 
+/**
+ * Is a group of similar amounts its own bill, or just a few alike purchases at
+ * a store you visit often? With enough visits, some will cost about the same
+ * AND fall a month or a year apart by chance. So either:
+ *  - the merchant always charges on a schedule, like an electric bill that
+ *    rises in winter or a paycheck that varies: those aren't chance visits; or
+ *  - prices repeat to the cent, as subscriptions do. A price rise still
+ *    passes, because the old and new prices each repeat.
+ */
+function isSeparateBill(cluster: DetectionTransaction[], all: DetectionTransaction[]): boolean {
+  if (findCadence(onePerDay(all).map((t) => t.date))) return true;
+  const cents = (t: DetectionTransaction) => Math.round(t.amount * 100);
+  const times = new Map<number, number>();
+  for (const t of cluster) times.set(cents(t), (times.get(cents(t)) ?? 0) + 1);
+  return share(cluster, (t) => times.get(cents(t))! > 1) >= REQUIRED_SHARE;
+}
+
 const byDate = (a: DetectionTransaction, b: DetectionTransaction) => a.date.localeCompare(b.date);
 
 /** Keeps the first payment of each day. */
@@ -295,6 +312,7 @@ export function detectRecurring(transactions: DetectionTransaction[], today: str
     // the same day): try each group of similar amounts on its own.
     for (const cluster of amountClusters(sorted)) {
       if (cluster.length < 2 || (cluster.length === sorted.length && !hasSameDayPayments)) continue;
+      if (!isSeparateBill(cluster, sorted)) continue;
       const typical = Math.round(median(cluster.map((t) => Math.abs(t.amount))));
       const stream = evaluate(`${key}:~${typical}`, onePerDay(cluster.sort(byDate)), today);
       if (stream) streams.push(stream);

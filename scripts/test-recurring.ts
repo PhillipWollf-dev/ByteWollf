@@ -120,6 +120,30 @@ const apple = byName("Apple").map((s) => s.averageAmount).sort((a, b) => a - b);
 check(apple.length === 2 && apple[0] === 2.99 && apple[1] === 16.99, "two subscriptions from one merchant split apart", apple);
 check(new Set(found.map((s) => s.key)).size === found.length, "every stream has a unique key");
 
+// A store you visit often: some purchases cost about the same and fall a month or a year
+// apart by chance. These are the purchases that used to show up as a yearly IKEA bill.
+const ikea = [
+  ["2025-11-03", 85.35], ["2026-03-26", 22.46], ["2026-04-05", 125.18], ["2026-04-12", 39.61], ["2026-04-25", 59.93], ["2026-05-19", 112.87], ["2026-05-28", 30.34], ["2026-08-04", 53.89], ["2026-08-13", 24.89], ["2026-09-27", 55.41], ["2026-11-04", 93.71],
+].map(([d, a]) => tx("IKEA", -(a as number), d as string));
+check(detectRecurring(ikea, TODAY).length === 0, "similar purchases a year apart at a regular store are not a bill", detectRecurring(ikea, TODAY));
+
+const membership = detectRecurring([...ikea, ...series("IKEA", -199, ["2025-06-10", "2026-06-10"])], TODAY);
+check(membership.length === 1 && membership[0]!.frequency === "ANNUALLY" && membership[0]!.averageAmount === 199, "a fixed yearly fee at that same store is still found", membership);
+
+const monthlyRise = detectRecurring([...ikea, ...series("IKEA", (i) => (i < 4 ? -9.99 : -10.99), monthly("2026-05-07", 8))], TODAY);
+check(monthlyRise.length === 1 && monthlyRise[0]!.frequency === "MONTHLY", "so is a subscription whose price went up", monthlyRise);
+
+const hourly = everyDays("2026-06-05", 14, 14);
+const hourlyPay = detectRecurring([...series("Diner Payroll", (i) => 900 + ((i * 37) % 90), hourly), tx("Diner Payroll", 250, hourly[13]!)], TODAY);
+check(hourlyPay.length === 1 && hourlyPay[0]!.frequency === "BIWEEKLY", "varying paychecks survive a bonus paid on the same day", hourlyPay);
+
+// Doubles in summer and winter, so its amounts are too far apart to count as one price.
+const electric = detectRecurring(
+  series("Duke Energy", (i) => -[91.22, 132.86, 141.75, 137.73, 81.85, 89.59, 84.01, 136.74, 142.04, 88.39, 83.5, 97.41, 94.41][i]!, monthly("2025-05-26", 13)),
+  "2026-06-15",
+);
+check(electric.length > 0 && electric.every((s) => s.frequency === "MONTHLY"), "a monthly bill with big seasonal swings is still found", electric);
+
 // Stable keys: scanning again (with a new month of data) updates, not duplicates.
 const later = detectRecurring([...history, tx("Netflix", -17.99, "2027-01-13")], "2027-01-14");
 check(later.find((s) => s.name === "Netflix")?.key === netflix?.key, "the same subscription keeps its key on the next scan");
