@@ -2,7 +2,7 @@
 title: Conventions
 tags: [bytewollf, conventions, workflow]
 status: active
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Conventions
@@ -96,9 +96,11 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 
 | Command | What |
 | --- | --- |
-| `npm run test:unit` | Pure-module tests: recurring, payoff, reports, webhooks. No database needed. |
+| `npm run test:unit` | Pure-module tests: recurring, payoff, reports, webhooks, affordability. No database needed. |
+| `npm run test:affordability` | Affordability math and input validation only (runs inside `test:unit` too). |
 | `npm run test:plaid` | End-to-end against Plaid **Sandbox** + the local database, including cross-user isolation and account deletion. Refuses to run unless `PLAID_ENV=sandbox`. |
 | `npm run lint`, `npm run typecheck`, `npm run build` | Must be clean |
+| CI (`.github/workflows/ci.yml`) | Lint, typecheck, unit tests, migrations on an empty database and the build, on every push to `main` and every pull request |
 | `npm audit` | Should stay at 0 |
 | secret scan | Grep `.next/static` for the values of `PLAID_SECRET`, `BETTER_AUTH_SECRET` and `TOKEN_ENCRYPTION_KEY` |
 
@@ -126,7 +128,7 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
   - exact file paths
   - a "Files added or changed" table
   - a "Testing it" section
-- Update `README.md` (scripts, structure, roadmap) when those change.
+- Update `README.md` when features or scripts change. The folder map is only in [[Architecture]].
 
 ### Keeping the notes current
 

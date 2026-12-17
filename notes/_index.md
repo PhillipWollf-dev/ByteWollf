@@ -2,7 +2,7 @@
 title: ByteWollf — project index
 tags: [bytewollf, index, moc]
 status: active
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # ByteWollf — project index
@@ -22,15 +22,25 @@ through Plaid. It covers:
 - recurring bills, subscriptions and paychecks, detected automatically
 - loans and debt with a payoff planner
 - reports: cash flow, spending trends and net worth over time
+- what home and car you can afford on your real take-home income, by state
 - background sync, so data stays fresh without opening the app
 
 Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind 4 ·
 shadcn/ui · PostgreSQL + Prisma 7 · Better Auth · Plaid · Inngest · Recharts · Zod 4.
 Deploy target: Vercel + Neon + the Inngest integration.
 
-## Current status (2026-12-14)
+## Current status (2026-12-16)
 
 - **All 10 build phases are complete.** See [[Roadmap]].
+- **Added after Phase 10:** an affordability calculator at `/affordability`, ported from
+  Claude-FinApp ([[Decisions#D23 — Affordability calculator ported from Claude-FinApp]]),
+  based on take-home income from the last 12 months
+  ([[Decisions#D24 — Affordability uses real take-home income]]).
+  Verified 2026-12-16: unit tests, typecheck, lint on `src` and `scripts`, production build,
+  and a browser check in light and dark at desktop and phone widths. `test:plaid` was not
+  re-run, because no Plaid or database code changed.
+- **CI added 2026-12-16** ([[Decisions#D25 — CI on GitHub Actions; README written for a quick reader]]).
+  Every step passed in a clean Linux container; it hasn't run on GitHub yet.
 - **Last verified (Phase 10):** typecheck, lint and all unit-test suites pass;
   `test:plaid` is 116 pass / 0 fail against Sandbox; the production build passes, with no
   secrets in client bundles; `npm audit` reports 0 vulnerabilities.

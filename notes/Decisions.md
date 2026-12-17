@@ -2,7 +2,7 @@
 title: Decisions
 tags: [bytewollf, decisions, adr]
 status: active
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Decisions
@@ -253,3 +253,83 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   so every Claude Code session loads the "read the notes first" rule automatically. On
   2026-12-15 the owner reaffirmed it as a standing instruction: "read notes/_index.md before
   each task and keep the notes updated."
+
+### D23 — Affordability calculator ported from Claude-FinApp
+*2026-12-16 · accepted · inputs and income superseded by [[#D24 — Affordability uses real take-home income]]*
+
+- **What:** `/affordability` estimates the home and car a user can afford.
+  - `lib/finance/affordability.ts` (pure) holds the rules: housing up to 28% of gross income,
+    housing plus other debts up to 36%, and all car costs up to 10%.
+  - `lib/finance/home-market-data.ts` holds each state's typical home price, property tax and
+    car insurance as a typed constant.
+  - It runs in the browser, like the payoff planner. Nothing is saved, so there is no Server
+    Action, table or migration.
+- **Why:** it answers "what can I afford?" next to the user's real finances, and replaces a
+  separate app.
+- **Same numbers as the original:** the tests compare against values captured by running
+  Claude-FinApp's own code. Deliberate differences:
+  - The home price is solved with a formula instead of a 60-step loop. The loop returned `NaN`
+    when other debts used the whole budget; ours returns 0.
+  - Paying cash for a car shows no price limit. The original showed $0.
+  - Verdicts (fits / stretch / over) count other debts, not only the share of income.
+  - A shortfall shows as negative. The original showed $0.
+- **Trade-offs:**
+  - The state figures and average car prices came from Claude-FinApp without a source. Check
+    them before relying on them. Changing them is a code change.
+  - Mortgage insurance is not calculated; the page says so below 20% down.
+  - The maximum home price ignores a new car loan; the page tells the user to add it to their
+    other debts.
+  - Salary and debts are typed in. Pre-filling them is in [[Roadmap]].
+
+### D24 — Affordability uses real take-home income
+*2026-12-16 · accepted · supersedes the typed salary, percent down payments and rate/term inputs of D23*
+
+- **What:** the page works from the user's average monthly take-home income over the last
+  12 months. The owner asked for exactly five inputs: state, home down payment ($), car down
+  payment ($), miles driven per year, and other monthly debts.
+- **Income:** the same INCOME transactions the dashboard and reports count (no transfers,
+  refunds or hidden accounts). It is money received, not income minus spending.
+  - History shorter than 12 months is averaged over the time it covers, not divided by 12.
+    Under 30 days there is no estimate.
+  - The page lists the main sources, so a wrongly categorized deposit is easy to spot.
+  - Without a bank, it uses the same sample data as the dashboard.
+- **Where:** `income.ts` (pure) averages it; `affordability-data.ts` loads it on the server.
+  Only totals and source names reach the browser; the calculator still saves nothing.
+- **The 28% / 36% / 10% rules now apply to take-home pay.** Lenders use pay before tax, so our
+  numbers are more cautious than a lender's. The page says so.
+- **Fixed assumptions:** 30-year mortgage at 6.8%, 48-month car loan at 7.5%. They are constants
+  in `affordability.ts`, shown on the page, and need updating by hand when rates move.
+- **Cars:** if insurance, gas and registration alone pass the 10% budget, the maximum is $0 even
+  with a down payment, and the page shows why. This replaces D23's "paying cash" case.
+- **Other debts stay typed in.** When Loans & Debt has payments, the page offers the total as a
+  one-click fill. It isn't automatic, because that total can include a debt the user is about
+  to pay off.
+
+### D25 — CI on GitHub Actions; README written for a quick reader
+*2026-12-16 · accepted*
+
+- **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests: lint,
+  typecheck, unit tests, all migrations on an empty Postgres 16, a check that the migrations
+  match `schema.prisma`, and a production build.
+  - It uses throwaway values and no repository secrets. `test:plaid` needs Sandbox keys, so it
+    stays a manual step.
+- **`typecheck` is now `next typegen && tsc --noEmit`.** The page types are generated, so plain
+  `tsc` failed on a fresh clone.
+- **README:** what the app does, screenshots and the main engineering problems come first; setup
+  is short. The folder map lives only in [[Architecture]], so it can't drift in two places.
+- **Screenshots use sample data only**, taken from a separate copy of the app with its own
+  database. Never take them from an account with a real bank connected.
+
+### D26 — Similar purchases need more evidence to count as a bill
+*2026-12-16 · accepted · refines [[#D8 — Own recurring detection instead of Plaid's recurring endpoint]]*
+
+- **Problem:** when a merchant has no single pattern, the detector tries each group of similar
+  amounts (±15%) on its own, to separate two subscriptions from one company. At a store visited
+  often, some purchases match by chance. Over a year of sample dates, 232 of 365 days showed at
+  least one false monthly, quarterly or yearly bill.
+- **Rule:** such a group now counts only if the merchant as a whole charges on a schedule (a
+  seasonal electric bill), or if its prices repeat to the cent (subscriptions, including after a
+  price rise). See `isSeparateBill` in `recurring-detection.ts`.
+- **Result:** 0 of 365 days with a false bill, and no real bill lost.
+- **Trade-off:** a varying bill from a store you also shop at often is no longer found. The user
+  can add it by hand.

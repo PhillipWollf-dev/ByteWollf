@@ -2,7 +2,7 @@
 title: Roadmap
 tags: [bytewollf, roadmap, status]
 status: active
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Roadmap
@@ -46,6 +46,18 @@ Each phase's decisions are in [[Decisions]] (D1–D21).
    - [ ] Set `PLAID_WEBHOOK_URL` and confirm real webhooks arrive and verify (Inngest runs
      with `reason: webhook`).
    - [ ] Switch production to real banks: disconnect Sandbox banks, then `PLAID_ENV=production`.
+
+## After the phases
+
+- [x] **Affordability calculator** at `/affordability` ([[Decisions#D23 — Affordability calculator ported from Claude-FinApp]])
+- [x] Base it on real take-home income, and offer the user's loan payments as other debts
+  ([[Decisions#D24 — Affordability uses real take-home income]])
+- [ ] Replace its state figures with sourced ones
+- [x] CI, a new README and fresh screenshots ([[Decisions#D25 — CI on GitHub Actions; README written for a quick reader]])
+- [x] Fixed: similar purchases at a store you visit often were reported as recurring bills
+  ([[Decisions#D26 — Similar purchases need more evidence to count as a bill]])
+- [x] Fixed: net worth on Accounts left out debts added by hand. `addManualDebts` in
+  `calculations.ts` is now shared, so use it wherever net worth is shown
 
 ## Later / ideas
 
