@@ -75,6 +75,29 @@ export function summarizeBalances(accounts: Account[]): BalanceSummary {
   return { cash, investments, creditCardDebt, loanDebt, assets, liabilities, netWorth: sumMoney([assets, -liabilities]) };
 }
 
+/**
+ * Debts the user added by hand have no bank account, so the account-based
+ * totals don't include them. Adds them to debt and takes them off net worth.
+ * Use it wherever net worth is shown, so every page agrees.
+ */
+export function addManualDebts(
+  balances: BalanceSummary,
+  debts: { source: "PLAID" | "MANUAL"; balance: number; isRevolving: boolean }[],
+): BalanceSummary {
+  const manual = debts.filter((d) => d.source === "MANUAL" && d.balance > 0);
+  if (manual.length === 0) return balances;
+  const cards = sumMoney(manual.filter((d) => d.isRevolving).map((d) => d.balance));
+  const loans = sumMoney(manual.filter((d) => !d.isRevolving).map((d) => d.balance));
+  const liabilities = sumMoney([balances.liabilities, cards, loans]);
+  return {
+    ...balances,
+    creditCardDebt: sumMoney([balances.creditCardDebt, cards]),
+    loanDebt: sumMoney([balances.loanDebt, loans]),
+    liabilities,
+    netWorth: sumMoney([balances.assets, -liabilities]),
+  };
+}
+
 // ── Cash flow ──────────────────────────────────────────────────────────
 
 export interface CashFlowSummary {

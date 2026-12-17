@@ -15,6 +15,7 @@ import {
   REST_KEY,
   summarizePeriod,
 } from "@/lib/finance/reports";
+import { addManualDebts, summarizeBalances } from "@/lib/finance/calculations";
 import type { Account, RecurringItem, Transaction } from "@/lib/finance/types";
 
 let failures = 0;
@@ -133,6 +134,15 @@ check(withSnap[0]!.accounts.chk === 1000, "…and backward from the earliest sna
 
 const extra = balanceHistory({ accounts, transactions: [], snapshots: [], dates: [today], today, extraLiabilities: 1000 });
 check(extra[0]!.liabilities === 1200 && extra[0]!.netWorth === 3800, "debts added by hand count as liabilities");
+
+// The dashboard and Accounts page use this; it must agree with the reports above.
+const withManual = addManualDebts(summarizeBalances(accounts), [
+  { source: "MANUAL", balance: 700, isRevolving: false },
+  { source: "MANUAL", balance: 300, isRevolving: true },
+  { source: "PLAID", balance: 200, isRevolving: true }, // already in the account totals
+]);
+check(withManual.netWorth === extra[0]!.netWorth, "current net worth matches the reports when debts are added by hand", withManual);
+check(withManual.loanDebt === 700 && withManual.creditCardDebt === 500, "…split into loans and cards, bank debts not counted twice", withManual);
 
 const changes = accountChanges(accounts, hist);
 check(changes[0]!.change === 1800 && changes[0]!.isImprovement, "cash going up is an improvement");
