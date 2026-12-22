@@ -2,7 +2,7 @@
 title: ByteWollf — project index
 tags: [bytewollf, index, moc]
 status: active
-updated: 2026-12-14
+updated: 2026-12-22
 ---
 
 # ByteWollf — project index
@@ -28,7 +28,7 @@ Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Ta
 shadcn/ui · PostgreSQL + Prisma 7 · Better Auth · Plaid · Inngest · Recharts · Zod 4.
 Deploy target: Vercel + Neon + the Inngest integration.
 
-## Current status (2026-12-14)
+## Current status (2026-12-22)
 
 - **All 10 build phases are complete.** See [[Roadmap]].
 - **Last verified (Phase 10):** typecheck, lint and all unit-test suites pass;
@@ -51,8 +51,16 @@ Deploy target: Vercel + Neon + the Inngest integration.
   The signature verification and the handler are unit-tested and Sandbox-tested.
 - `src/components/coming-soon.tsx` was re-added on 2026-12-14 but no page uses it yet.
   Decide whether it's for a new section, or remove it.
-- Repo: GitHub `Phillip-Wollf/AI1_Banking`, branch `main`. The owner works on Windows
-  (`C:\dev\finance-tracker\finance-tracker`) with Postgres in Docker, and commits from there.
+- Repo: GitHub `Phillip-Wollf/AI1_Banking`, branch `main`. The owner works on Windows in
+  **`D:\Everything Programming\finance-tracker\finance-tracker`** (Postgres in Docker; Obsidian
+  with the Obsidian Git plugin). `C:\dev\finance-tracker\finance-tracker` is an old copy, being
+  retired.
+- **Not on GitHub yet (as of 2026-12-22):** the D: folder has an *affordability* feature
+  (`src/app/(app)/affordability/`, `src/components/affordability/`, `src/lib/finance/affordability*.ts`,
+  `home-market-data.ts`, `income.ts`, `src/components/notice.tsx`, `scripts/test-affordability.ts`)
+  and a CI workflow (`.github/workflows/ci.yml`). Neither has been reviewed or documented in
+  these notes yet. D: also still has the pre-D23 commit ids, so it must be synced with
+  `git rebase --onto`, **not** `git reset --hard`, or that work is lost.
 
 ## Notes
 

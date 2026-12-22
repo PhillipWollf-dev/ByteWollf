@@ -151,8 +151,13 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 - Act as a mentor: explain what changed and why, give exact file paths, and avoid unnecessary
   complexity.
 - One phase or task at a time. Don't advance until the current one works and is verified.
-- The owner is on **Windows** (PowerShell; project at `C:\dev\finance-tracker\finance-tracker`;
-  Postgres in Docker). Give PowerShell commands for their machine.
+- The owner is on **Windows** (PowerShell; project at
+  `D:\Everything Programming\finance-tracker\finance-tracker`; Postgres in Docker). Give
+  PowerShell commands for their machine. The old `C:\dev\finance-tracker\…` copy is retired;
+  don't send the owner there.
+- Before suggesting a destructive git command on the owner's machine (`reset --hard`,
+  force-push, `clean`), have them run `git status -sb` and `git log --oneline` first:
+  their folder may hold work that isn't on GitHub.
 - Delivery: after finishing work, send a full-project zip ([[Decisions#D21 — Delivery as full-project zips]]),
   unless the work is pushed to GitHub and the owner prefers that.
 - Commits: `Phase N: <summary>` for phase work, otherwise an imperative summary.
