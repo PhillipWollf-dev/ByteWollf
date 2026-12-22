@@ -2,7 +2,7 @@
 title: Conventions
 tags: [bytewollf, conventions, workflow]
 status: active
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 
 # Conventions
@@ -156,6 +156,9 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 - Delivery: after finishing work, send a full-project zip ([[Decisions#D21 — Delivery as full-project zips]]),
   unless the work is pushed to GitHub and the owner prefers that.
 - Commits: `Phase N: <summary>` for phase work, otherwise an imperative summary.
+- **Commits are authored as the owner** (Phillip Wollf). Don't add `Co-Authored-By: Claude`,
+  `Claude-Session` or any other AI attribution to commits or pull requests
+  ([[Decisions#D23 — No AI attribution in the repo history]]).
 
 ## Cloud-session quirks (for agents)
 
