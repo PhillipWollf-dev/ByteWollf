@@ -2,7 +2,7 @@
 title: ByteWollf — project index
 tags: [bytewollf, index, moc]
 status: active
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 
 # ByteWollf — project index
@@ -51,7 +51,8 @@ Deploy target: Vercel + Neon + the Inngest integration.
   The signature verification and the handler are unit-tested and Sandbox-tested.
 - `src/components/coming-soon.tsx` was re-added on 2026-12-14 but no page uses it yet.
   Decide whether it's for a new section, or remove it.
-- Repo: GitHub `Phillip-Wollf/ByteWollf` (renamed from `AI1_Banking`), branch `main`. The owner works on Windows in
+- Repo: GitHub `PhillipWollf-dev/ByteWollf` (being transferred on 2026-12-26 from the old
+  account `Phillip-Wollf`, where it was first `AI1_Banking`), branch `main`. The owner works on Windows in
   **`D:\Everything Programming\finance-tracker\finance-tracker`** (Postgres in Docker; Obsidian
   with the Obsidian Git plugin). `C:\dev\finance-tracker\finance-tracker` is an old copy, being
   retired.

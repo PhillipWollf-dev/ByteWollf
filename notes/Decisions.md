@@ -2,7 +2,7 @@
 title: Decisions
 tags: [bytewollf, decisions, adr]
 status: active
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 
 # Decisions
@@ -263,3 +263,15 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   history was rewritten on 2026-12-22 (new ids `3928aec`, `9030ffb`) and force-pushed to `main`.
 - **Trade-off:** rewriting `main` changed the ids of those commits and of the owner's
   `vault: notes update` commit after them, so existing clones had to be reset to `origin/main`.
+
+### D24 — Repo lives on the PhillipWollf-dev account
+*2026-12-26 · accepted*
+
+- **What:** `ByteWollf` moves from `Phillip-Wollf` to the owner's new professional account
+  `PhillipWollf-dev`, via GitHub's *Transfer ownership* (history, stars and issues move with it;
+  the old URL redirects).
+- **Why:** one profile for the portfolio.
+- **Consequences:** local clones point `origin` at `https://github.com/PhillipWollf-dev/ByteWollf.git`.
+  The D23 rule still holds, enforced by `.claude/settings.json`. Vercel must connect to the
+  new account when deploying.
+
