@@ -50,7 +50,14 @@ npm run dev
 npm run inngest:dev        # dashboard at http://localhost:8288
 ```
 
-Open <http://localhost:3000>, create an account, and you'll land on the dashboard.
+Create your account (public sign-up is off; this is a personal app):
+
+```bash
+npm run create-owner -- you@example.com "Your Name"
+```
+
+Open <http://localhost:3000> and sign in, or click **Explore with sample data** for the
+read-only demo.
 To try Plaid, open **Accounts → Connect a bank**, pick *First Platypus Bank* and sign in
 with `user_transactions_dynamic` and any password (lots of realistic transactions), or
 `user_good` / `pass_good`. Use `1234` if asked for a code.
@@ -68,6 +75,7 @@ with `user_transactions_dynamic` and any password (lots of realistic transaction
 | `npm run db:migrate` | Create/apply migrations after editing `schema.prisma`     |
 | `npm run db:deploy`  | Apply existing migrations (production / CI)               |
 | `npm run db:studio`  | Browse the database in Prisma Studio                      |
+| `npm run create-owner -- <email> "<name>"` | Create your account (sign-up is off) |
 | `npm run test:plaid` | End-to-end check of the Plaid flow against Sandbox        |
 | `npm run inngest:dev` | Inngest Dev Server: runs the background jobs locally (next to `npm run dev`) |
 | `npm run test:unit`  | All unit tests (recurring, payoff, reports, webhooks)     |
@@ -90,7 +98,7 @@ src/
   proxy.ts                 Fast redirect of signed-out visitors (Next.js "proxy", formerly middleware)
   app/
     layout.tsx             Root: fonts, theme, toasts
-    (auth)/                Signed-out pages: /sign-in, /sign-up
+    (auth)/                Signed-out pages: /sign-in (+ demo sign-in)
     (app)/                 Signed-in pages; each page verifies the session (requireUser)
       dashboard/           Overview (real data once a bank is connected)
       accounts/            Connected banks; actions.ts = server actions for Plaid
@@ -112,7 +120,7 @@ src/
     recurring/             Recurring list, add/edit dialog, item menu
     loans/                 Debt list, add/edit dialog, payoff planner
     reports/               Report charts (Recharts), range picker, report tables
-    auth/                  Sign-in / sign-up form
+    auth/                  Sign-in form with the demo button
     settings/              Profile, password and delete-account forms
   inngest/                 Inngest client, events and background jobs (scheduled + per-bank sync)
   lib/

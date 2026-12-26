@@ -15,6 +15,7 @@ import {
 import { syncLiabilitiesSafely } from "@/lib/plaid/liabilities";
 import { refreshAllItems, refreshItem, type RefreshAllSummary } from "@/lib/plaid/sync";
 import { importInitialTransactions } from "@/lib/plaid/transactions";
+import { DEMO_READ_ONLY, isDemoUser } from "@/lib/demo-user";
 import { requireUser } from "@/lib/session";
 
 /**
@@ -33,6 +34,7 @@ export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; e
 
 export async function createLinkTokenAction(): Promise<ActionResult<{ linkToken: string }>> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   try {
     return { ok: true, data: { linkToken: await createLinkToken(user.id) } };
   } catch (error) {
@@ -46,6 +48,7 @@ export async function exchangePublicTokenAction(
   publicToken: string,
 ): Promise<ActionResult<{ itemId: string; institutionName: string; accountCount: number }>> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = publicTokenSchema.safeParse(publicToken);
   if (!parsed.success) return { ok: false, error: "Invalid connection token. Please try again." };
 
@@ -75,6 +78,7 @@ function revalidateMoneyPages() {
 
 export async function disconnectItemAction(itemId: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
 
@@ -96,6 +100,7 @@ export async function refreshItemAction(
   itemId: string,
 ): Promise<ActionResult<{ skipped: boolean; added: number; closed: number; newTransactions: number }>> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
 
@@ -125,6 +130,7 @@ export async function refreshItemAction(
 
 export async function refreshAllAction(): Promise<ActionResult<RefreshAllSummary>> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const summary = await refreshAllItems(user.id);
   revalidateMoneyPages();
   return { ok: true, data: summary };
@@ -133,6 +139,7 @@ export async function refreshAllAction(): Promise<ActionResult<RefreshAllSummary
 /** Link token for "Reconnect" (Plaid Link update mode). */
 export async function createUpdateLinkTokenAction(itemId: string): Promise<ActionResult<{ linkToken: string }>> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
 
@@ -152,6 +159,7 @@ export async function createUpdateLinkTokenAction(itemId: string): Promise<Actio
  */
 export async function completeReconnectAction(itemId: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
 
@@ -173,6 +181,7 @@ const hideSchema = z.object({ accountId: z.cuid(), hidden: z.boolean() });
 
 export async function setAccountHiddenAction(accountId: string, hidden: boolean): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = hideSchema.safeParse({ accountId, hidden });
   if (!parsed.success) return { ok: false, error: "Account not found." };
 
@@ -196,6 +205,7 @@ export async function importTransactionsAction(
   itemId: string,
 ): Promise<ActionResult<{ added: number; historyComplete: boolean }>> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = itemIdSchema.safeParse(itemId);
   if (!parsed.success) return { ok: false, error: "Connection not found." };
 

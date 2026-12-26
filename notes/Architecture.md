@@ -2,7 +2,7 @@
 title: Architecture
 tags: [bytewollf, architecture]
 status: active
-updated: 2026-12-14
+updated: 2026-12-26
 ---
 
 # Architecture
@@ -34,7 +34,7 @@ next.config.ts          Cache Components + security headers (CSP, HSTS, …)
 src/
   proxy.ts              Fast redirect of visitors with no session cookie (UX only, not security)
   app/
-    (auth)/             /sign-in, /sign-up
+    (auth)/             /sign-in (+ demo sign-in action); /sign-up only redirects to /sign-in
     (app)/              Signed-in pages: dashboard, accounts, transactions, recurring,
                         loans, reports, settings, oauth-return
                         layout.tsx = sidebar + header shell; each page has loading.tsx
@@ -93,11 +93,16 @@ Mutation: client component ─▶ Server Action (actions.ts)
 
 - Better Auth with the Prisma adapter. `User`, `Session`, `Account` and `Verification` live in
   our Postgres.
+- **No public sign-up** ([[Decisions#D25 — Personal app: no sign-up, plus a read-only public demo]]).
+  Accounts are created server-side by `createCredentialUser()` in `src/lib/user-accounts.ts`
+  (used by `npm run create-owner` and the demo account).
+- **Demo account** `demo@example.com` (`src/lib/demo-user.ts`): read-only. Every Server
+  Action checks `isDemoUser(user)` right after `requireUser()` and returns `DEMO_READ_ONLY`.
+  `hooks.before` in `auth.ts` returns 403 on `DEMO_BLOCKED_AUTH_PATHS`.
 - Email + password: 12–128 characters, scrypt hashing. Sessions last 7 days and refresh daily.
   `freshAge` is 15 minutes.
 - Rate limits are stored in the database, so they hold across serverless instances:
   - sign-in: 5 per minute
-  - sign-up: 5 per 10 minutes
   - `/change-password`: 5 per minute
   - `/delete-user`: 5 per minute
 - `databaseHooks` trim names and enforce 1–100 characters on create and update.

@@ -6,6 +6,7 @@ import type { ActionResult } from "@/app/(app)/accounts/actions";
 import { CATEGORY_OPTIONS } from "@/lib/finance/categories";
 import { rescanRecurring } from "@/lib/finance/recurring";
 import { setTransactionCategory } from "@/lib/finance/transactions";
+import { DEMO_READ_ONLY, isDemoUser } from "@/lib/demo-user";
 import { requireUser } from "@/lib/session";
 
 const schema = z.object({
@@ -19,6 +20,7 @@ export async function setTransactionCategoryAction(
   category: string | null,
 ): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = schema.safeParse({ transactionId, category });
   if (!parsed.success) return { ok: false, error: "Invalid category." };
 

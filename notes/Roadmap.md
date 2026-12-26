@@ -2,7 +2,7 @@
 title: Roadmap
 tags: [bytewollf, roadmap, status]
 status: active
-updated: 2026-12-14
+updated: 2026-12-26
 ---
 
 # Roadmap
@@ -27,6 +27,10 @@ Each phase's decisions are in [[Decisions]] (D1–D21).
 
 ## Now / next
 
+0. **Personal app + public demo** ([[Decisions#D25 — Personal app: no sign-up, plus a read-only public demo]]).
+   - [x] Sign-up off; "Explore with sample data" read-only demo; `npm run create-owner`.
+   - [ ] Merge with the owner's D: work (affordability feature: its actions need the demo check).
+
 1. **Test with a real bank (optional, before deploying).**
    - [ ] Request free limited Production access in the Plaid dashboard, and confirm the limits
      and that no card is needed ([[Decisions#D4 — Plaid Sandbox first, then free real-bank access, no paid features]]).
@@ -39,7 +43,8 @@ Each phase's decisions are in [[Decisions]] (D1–D21).
      `TOKEN_ENCRYPTION_KEY`).
    - [ ] Inngest Vercel integration, and check both functions are registered.
    - [ ] Run through the first-run checklist (sign up, connect a Sandbox bank, invoke the
-     scheduled sync, check headers, delete a throwaway account).
+     scheduled sync, check headers). Create the owner with `npm run create-owner` against
+     Neon; sign-up is off. Try the demo button.
 3. **After deploying**
    - [ ] Register `https://<domain>/oauth-return` in Plaid and set `PLAID_REDIRECT_URI`.
      Test an OAuth bank end to end.

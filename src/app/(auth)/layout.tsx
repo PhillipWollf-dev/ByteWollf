@@ -6,7 +6,7 @@ import { getSession } from "@/lib/session";
 /**
  * Layout for the signed-out pages. The `(auth)` folder name is a "route
  * group": the parentheses keep it out of the URL, so pages here live at
- * /sign-in and /sign-up while sharing this centered layout.
+ * /sign-in while sharing this centered layout (/sign-up now redirects there).
  */
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (

@@ -49,6 +49,7 @@ The pattern in every `src/app/(app)/<feature>/actions.ts`:
 ```ts
 export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
   const user = await requireUser();                 // 1. session, every time
+  if (isDemoUser(user)) return DEMO_READ_ONLY;      //    the demo account is read-only (D25)
   const parsed = schema.safeParse(input);           // 2. Zod
   if (!parsed.success) return { ok: false, error: "Readable message" };
   try {
@@ -62,6 +63,8 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 }
 ```
 
+- Every action that changes data needs the demo check, or the shared demo account could be
+  edited ([[Decisions#D25 — Personal app: no sign-up, plus a read-only public demo]]).
 - Return an `ActionResult` and don't throw: thrown errors are hidden in production.
 - Ids are validated as cuids (`z.cuid()`).
 - Auth-related forms (profile, password, delete) call Better Auth's endpoints through

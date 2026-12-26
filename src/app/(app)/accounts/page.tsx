@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CreditCard, HandCoins, Landmark, ShieldCheck, TrendingUp, TriangleAlert } from "lucide-react";
+import { CreditCard, HandCoins, Info, Landmark, ShieldCheck, TrendingUp, TriangleAlert } from "lucide-react";
 import { ConnectBankButton } from "@/components/accounts/connect-bank-button";
 import { InstitutionCard } from "@/components/accounts/institution-card";
 import { RefreshAllButton } from "@/components/accounts/refresh-buttons";
@@ -11,6 +11,7 @@ import { summarizeBalances } from "@/lib/finance/calculations";
 import { plural, formatCurrency } from "@/lib/format";
 import { missingPlaidConfig } from "@/lib/plaid/client";
 import { getConnections } from "@/lib/plaid/items";
+import { isDemoUser } from "@/lib/demo-user";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Accounts" };
@@ -19,7 +20,9 @@ export default async function AccountsPage() {
   const user = await requireUser();
   const missing = missingPlaidConfig();
   const [connections, accounts] = await Promise.all([getConnections(user.id), getUserAccounts(user.id)]);
-  const canConnect = missing.length === 0;
+  const isDemo = isDemoUser(user);
+  // The read-only demo account never connects banks (D25).
+  const canConnect = missing.length === 0 && !isDemo;
   const totals = summarizeBalances(accounts);
   const excludedCount = connections.reduce(
     (n, c) => n + c.accounts.filter((a) => a.isHidden || a.closedAt !== null).length,
@@ -47,7 +50,19 @@ export default async function AccountsPage() {
         )}
       </div>
 
-      {!canConnect && (
+      {isDemo && (
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <div>
+            <p className="font-medium">You’re exploring the demo.</p>
+            <p className="text-muted-foreground">
+              It’s read-only and can’t connect banks. Every page shows sample data.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {missing.length > 0 && !isDemo && (
         <div className="flex items-start gap-3 rounded-xl border border-expense/40 bg-expense/8 px-4 py-3 text-sm">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-negative" aria-hidden />
           <div>

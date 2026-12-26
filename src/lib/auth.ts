@@ -3,7 +3,8 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { APP_NAME } from "@/lib/app-config";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { DEMO_BLOCKED_AUTH_PATHS, DEMO_READ_ONLY_MESSAGE, isDemoUser } from "@/lib/demo-user";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { disconnectAllItems } from "@/lib/plaid/items";
@@ -27,6 +28,10 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    // Personal app: nobody can create an account through the API (D25).
+    // The owner's account is made with `npm run create-owner`, and the
+    // read-only demo account by `ensureDemoUser()` (src/lib/user-accounts.ts).
+    disableSignUp: true,
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: true,
@@ -54,7 +59,7 @@ export const auth = betterAuth({
     },
   },
 
-  // Server-side validation for profile fields (sign-up and Settings).
+  // Server-side validation for profile fields (account creation and Settings).
   databaseHooks: {
     user: {
       create: { before: async (user) => ({ data: { ...user, name: validName(user.name) } }) },
@@ -65,6 +70,18 @@ export const auth = betterAuth({
     },
   },
 
+  // The shared demo account is read-only: block its account endpoints on the
+  // server (D25). Server Actions do the same with DEMO_READ_ONLY.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (!DEMO_BLOCKED_AUTH_PATHS.has(ctx.path)) return;
+      const session = await getSessionFromCtx(ctx);
+      if (session && isDemoUser(session.user)) {
+        throw new APIError("FORBIDDEN", { message: DEMO_READ_ONLY_MESSAGE });
+      }
+    }),
+  },
+
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // refresh expiry at most once a day
@@ -73,7 +90,7 @@ export const auth = betterAuth({
     freshAge: 60 * 15,
   },
 
-  // Brute-force protection for sign-in/sign-up. Stored in Postgres so
+  // Brute-force protection for sign-in. Stored in Postgres so
   // limits hold across serverless instances on Vercel.
   rateLimit: {
     enabled: true,
@@ -82,7 +99,6 @@ export const auth = betterAuth({
     max: 100,
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
-      "/sign-up/email": { window: 60 * 10, max: 5 },
       // Both check the current password, so limit guessing.
       "/change-password": { window: 60, max: 5 },
       "/delete-user": { window: 60, max: 5 },

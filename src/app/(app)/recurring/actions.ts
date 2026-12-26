@@ -12,6 +12,7 @@ import {
   setRecurringDismissed,
   updateRecurring,
 } from "@/lib/finance/recurring";
+import { DEMO_READ_ONLY, isDemoUser } from "@/lib/demo-user";
 import { requireUser } from "@/lib/session";
 
 /**
@@ -54,6 +55,7 @@ function parseInput(input: unknown): { ok: true; data: z.output<typeof inputSche
 /** Creates a manual item (no id) or edits an existing one. */
 export async function saveRecurringAction(id: string | null, input: RecurringFormInput): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = parseInput(input);
   if (!parsed.ok) return parsed;
   if (id !== null && !idSchema.safeParse(id).success) return { ok: false, error: "Item not found." };
@@ -76,6 +78,7 @@ export async function saveRecurringAction(id: string | null, input: RecurringFor
 /** Detected items: "Not recurring" (dismissed = true) or "Restore". */
 export async function setRecurringDismissedAction(id: string, dismissed: boolean): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   if (!idSchema.safeParse(id).success || typeof dismissed !== "boolean") return { ok: false, error: "Item not found." };
   if (!(await setRecurringDismissed(user.id, id, dismissed))) return { ok: false, error: "Item not found." };
   revalidate();
@@ -85,6 +88,7 @@ export async function setRecurringDismissedAction(id: string, dismissed: boolean
 /** Manual items only. */
 export async function deleteRecurringAction(id: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   if (!idSchema.safeParse(id).success) return { ok: false, error: "Item not found." };
   if (!(await deleteManualRecurring(user.id, id))) return { ok: false, error: "Item not found." };
   revalidate();
@@ -94,6 +98,7 @@ export async function deleteRecurringAction(id: string): Promise<ActionResult> {
 /** Detected items: undo the user's edits and use what the bank data says. */
 export async function revertRecurringAction(id: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   if (!idSchema.safeParse(id).success) return { ok: false, error: "Item not found." };
   if (!(await revertRecurring(user.id, id))) return { ok: false, error: "Item not found." };
   revalidate();

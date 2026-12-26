@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { prisma } from "@/lib/db";
 import { formatMonthYear, formatRelativeTime } from "@/lib/format";
+import { isDemoUser } from "@/lib/demo-user";
 import { requireUser } from "@/lib/session";
 import { toISODate } from "@/lib/dates";
 
@@ -26,6 +27,9 @@ const STATUS_LABEL: Record<string, { label: string; tone: "ok" | "warn" }> = {
 
 export default async function SettingsPage() {
   const user = await requireUser();
+  // The shared demo account can't change its profile, password or sessions,
+  // or delete itself (enforced on the server, D25), so show no forms.
+  if (isDemoUser(user)) return <DemoSettings />;
   const now = new Date();
 
   // User-scoped queries: always filter by the signed-in user's id.
@@ -139,6 +143,31 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardContent>
           <DeleteAccountDialog bankCount={banks.length} />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function DemoSettings() {
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <div>
+        <h2 className="text-2xl font-semibold tracking-tight">Settings</h2>
+        <p className="text-sm text-muted-foreground">Manage your profile, security and connected institutions.</p>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Demo account</CardTitle>
+          <CardDescription>
+            You’re exploring ByteWollf with sample data. The demo is shared and read-only, so its profile, password and
+            connected banks can’t be changed, and it can’t be deleted.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="link" className="px-0">
+            <Link href="/dashboard">Back to the dashboard →</Link>
+          </Button>
         </CardContent>
       </Card>
     </div>

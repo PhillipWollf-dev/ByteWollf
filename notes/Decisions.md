@@ -275,3 +275,25 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   The D23 rule still holds, enforced by `.claude/settings.json`. Vercel must connect to the
   new account when deploying.
 
+### D25 — Personal app: no sign-up, plus a read-only public demo
+*2026-12-26 · accepted*
+
+- **What:**
+  - Public sign-up is off: `emailAndPassword.disableSignUp: true`, and `/sign-up` redirects
+    to `/sign-in`. The owner's account is created with `npm run create-owner`
+    (`scripts/create-owner.ts`).
+  - The sign-in page has **Explore with sample data**. It signs the visitor into one shared
+    account, `demo@example.com` (`src/lib/demo-user.ts`), which has no banks, so every page
+    shows sample data.
+  - The demo account is **read-only on the server**. Every Server Action returns
+    `DEMO_READ_ONLY`, and a Better Auth `hooks.before` blocks its account endpoints (update
+    user, change email or password, delete, revoke sessions) with 403. Accounts and Settings
+    hide what it can't use.
+  - The demo password is an HMAC of `BETTER_AUTH_SECRET`. It never leaves the server, needs
+    no new env var, and is reset automatically if the secret changes.
+- **Why:** ByteWollf is for the owner only, but as a portfolio piece visitors (recruiters)
+  should be able to look around without an account and without seeing real data.
+- **Trade-off:** everyone shares one demo session pool, and the demo can't show write
+  features working; edits show the read-only message instead. Accounts created before this
+  change can still sign in; delete old test accounts from the database if needed.
+

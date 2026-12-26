@@ -1,13 +1,9 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { AuthForm } from "@/components/auth/auth-form";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Create account" };
-
+/**
+ * Public sign-up is off (D25): ByteWollf is a personal app. Old links to
+ * /sign-up land on the sign-in page, which offers the read-only demo.
+ */
 export default function SignUpPage() {
-  return (
-    <Suspense>
-      <AuthForm mode="sign-up" />
-    </Suspense>
-  );
+  redirect("/sign-in");
 }

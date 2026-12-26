@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
+    "create-owner": "tsx --conditions=react-server scripts/create-owner.ts",
     "test:plaid": "tsx --conditions=react-server scripts/test-plaid-flow.ts",
     "sandbox:reset-login": "tsx --conditions=react-server scripts/sandbox-reset-login.ts",
     "test:recurring": "tsx scripts/test-recurring.ts",

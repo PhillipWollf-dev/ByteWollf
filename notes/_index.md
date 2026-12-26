@@ -28,7 +28,11 @@ Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Ta
 shadcn/ui · PostgreSQL + Prisma 7 · Better Auth · Plaid · Inngest · Recharts · Zod 4.
 Deploy target: Vercel + Neon + the Inngest integration.
 
-## Current status (2026-12-22)
+## Current status (2026-12-26)
+
+- **Personal app (2026-12-26):** sign-up is off. Visitors get a read-only demo with sample
+  data ([[Decisions#D25 — Personal app: no sign-up, plus a read-only public demo]]). `test:plaid`:
+  117 pass / 0 fail. This change is not yet merged with the D:-only affordability work.
 
 - **All 10 build phases are complete.** See [[Roadmap]].
 - **Last verified (Phase 10):** typecheck, lint and all unit-test suites pass;

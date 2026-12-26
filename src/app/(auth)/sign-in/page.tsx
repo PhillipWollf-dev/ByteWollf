@@ -8,7 +8,7 @@ export default function SignInPage() {
   // Suspense is required because the form reads `?next=` from the URL.
   return (
     <Suspense>
-      <AuthForm mode="sign-in" />
+      <AuthForm />
     </Suspense>
   );
 }

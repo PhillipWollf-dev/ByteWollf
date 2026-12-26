@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/app/(app)/accounts/actions";
 import { clearDebtEdits, createManualDebt, deleteManualDebt, updateDebt } from "@/lib/finance/debts";
 import { syncLiabilitiesSafely } from "@/lib/plaid/liabilities";
+import { DEMO_READ_ONLY, isDemoUser } from "@/lib/demo-user";
 import { requireUser } from "@/lib/session";
 
 /**
@@ -49,6 +50,7 @@ function revalidate() {
 /** Adds a manual debt (no id) or edits one. */
 export async function saveDebtAction(id: string | null, input: DebtFormInput): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form." };
   if (id !== null && !idSchema.safeParse(id).success) return { ok: false, error: "Debt not found." };
@@ -67,6 +69,7 @@ export async function saveDebtAction(id: string | null, input: DebtFormInput): P
 /** Manual debts only; bank debts disappear by hiding or disconnecting the account. */
 export async function deleteDebtAction(id: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   if (!idSchema.safeParse(id).success) return { ok: false, error: "Debt not found." };
   if (!(await deleteManualDebt(user.id, id))) return { ok: false, error: "Debt not found." };
   revalidate();
@@ -76,6 +79,7 @@ export async function deleteDebtAction(id: string): Promise<ActionResult> {
 /** Bank debts: forget the user's edits and use the bank's details again. */
 export async function clearDebtEditsAction(id: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (isDemoUser(user)) return DEMO_READ_ONLY;
   if (!idSchema.safeParse(id).success) return { ok: false, error: "Debt not found." };
   const itemId = await clearDebtEdits(user.id, id);
   if (!itemId) return { ok: false, error: "Debt not found." };

@@ -444,13 +444,22 @@ async function main() {
     //     re-check + our beforeDelete hook), like Settings → Delete account.
     const { auth } = await import("@/lib/auth");
     const password = "phase-10-delete-check-pw";
-    const signUp = await auth.api.signUpEmail({
-      body: { name: "  Delete Me  ", email: `plaid-delete-${Date.now()}@example.com`, password },
-      returnHeaders: true,
-    });
-    const doomedId = signUp.response.user.id;
-    check(signUp.response.user.name === "Delete Me", "names are trimmed on the server");
-    const cookie = signUp.headers
+    // Public sign-up is off (D25): the API refuses it, and accounts are made
+    // server-side with createCredentialUser (as `npm run create-owner` does).
+    let signUpRefused = false;
+    try {
+      await auth.api.signUpEmail({ body: { name: "Intruder", email: `intruder-${Date.now()}@example.com`, password } });
+    } catch {
+      signUpRefused = true;
+    }
+    check(signUpRefused, "public sign-up is refused");
+    const { createCredentialUser } = await import("@/lib/user-accounts");
+    const doomedEmail = `plaid-delete-${Date.now()}@example.com`;
+    const doomed = await createCredentialUser({ name: "  Delete Me  ", email: doomedEmail, password });
+    const doomedId = doomed.id;
+    check(doomed.name === "Delete Me", "names are trimmed on the server");
+    const signIn = await auth.api.signInEmail({ body: { email: doomedEmail, password }, returnHeaders: true });
+    const cookie = signIn.headers
       .getSetCookie()
       .map((c) => c.split(";")[0])
       .join("; ");
