@@ -2,7 +2,7 @@
 title: Decisions
 tags: [bytewollf, decisions, adr]
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Decisions
@@ -297,3 +297,14 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   features working; edits show the read-only message instead. Accounts created before this
   change can still sign in; delete old test accounts from the database if needed.
 
+### D26 — ByteWollf is a new repo, not a transferred one
+*2026-12-27 · accepted · supersedes the "how" of [[#D24 — Repo lives on the PhillipWollf-dev account]]*
+
+- **What:** the owner created an empty public repo, `PhillipWollf-dev/ByteWollf`, and the full
+  history was pushed to it. D24 planned to use GitHub's *Transfer ownership* instead.
+- **Why:** the old address (`Phillip-Wollf/AI1_Banking`) stopped opening from the cloud session,
+  and a push keeps the whole commit history anyway.
+- **Trade-off:** stars, issues and the old URL's redirect don't carry over. A merge commit joins
+  our history to the "Initial commit" that GitHub made, so no force-push was needed.
+- **Consequences:** every clone must point `origin` at
+  `https://github.com/PhillipWollf-dev/ByteWollf.git`. The repo is public, so never commit `.env`.

@@ -2,7 +2,7 @@
 title: ByteWollf — project index
 tags: [bytewollf, index, moc]
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # ByteWollf — project index
@@ -28,7 +28,7 @@ Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Ta
 shadcn/ui · PostgreSQL + Prisma 7 · Better Auth · Plaid · Inngest · Recharts · Zod 4.
 Deploy target: Vercel + Neon + the Inngest integration.
 
-## Current status (2026-12-26)
+## Current status (2026-12-27)
 
 - **Personal app (2026-12-26):** sign-up is off. Visitors get a read-only demo with sample
   data ([[Decisions#D25 — Personal app: no sign-up, plus a read-only public demo]]). `test:plaid`:
@@ -55,12 +55,12 @@ Deploy target: Vercel + Neon + the Inngest integration.
   The signature verification and the handler are unit-tested and Sandbox-tested.
 - `src/components/coming-soon.tsx` was re-added on 2026-12-14 but no page uses it yet.
   Decide whether it's for a new section, or remove it.
-- Repo: GitHub `PhillipWollf-dev/ByteWollf` (being transferred on 2026-12-26 from the old
-  account `Phillip-Wollf`, where it was first `AI1_Banking`), branch `main`. The owner works on Windows in
+- Repo: GitHub `PhillipWollf-dev/ByteWollf`, branch `main`, a new repo since 2026-12-27
+  ([[Decisions#D26 — ByteWollf is a new repo, not a transferred one]]). The owner works on Windows in
   **`D:\Everything Programming\finance-tracker\finance-tracker`** (Postgres in Docker; Obsidian
   with the Obsidian Git plugin). `C:\dev\finance-tracker\finance-tracker` is an old copy, being
   retired.
-- **Not on GitHub yet (as of 2026-12-22):** the D: folder has an *affordability* feature
+- **Not on GitHub yet (as of 2026-12-27):** the D: folder has an *affordability* feature
   (`src/app/(app)/affordability/`, `src/components/affordability/`, `src/lib/finance/affordability*.ts`,
   `home-market-data.ts`, `income.ts`, `src/components/notice.tsx`, `scripts/test-affordability.ts`)
   and a CI workflow (`.github/workflows/ci.yml`). Neither has been reviewed or documented in
