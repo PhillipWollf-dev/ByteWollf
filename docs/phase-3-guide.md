@@ -4,7 +4,7 @@ This phase lets you connect a bank through Plaid, store the connection securely,
 see your accounts and balances on the **Accounts** page. Transactions are not imported
 yet: that is Phase 5. The dashboard still shows sample data until then.
 
-![Accounts page with a connected Sandbox bank](screenshots/accounts-connected.png)
+![Accounts page with connected banks](screenshots/accounts-connected.png)
 
 ---
 

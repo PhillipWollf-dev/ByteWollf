@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   ChartColumn,
   HandCoins,
+  House,
   Landmark,
   LayoutDashboard,
   Repeat,
@@ -22,6 +23,7 @@ export const mainNav: NavItem[] = [
   { title: "Transactions", href: "/transactions", icon: ArrowLeftRight },
   { title: "Recurring", href: "/recurring", icon: Repeat },
   { title: "Loans & Debt", href: "/loans", icon: HandCoins },
+  { title: "Affordability", href: "/affordability", icon: House },
   { title: "Reports", href: "/reports", icon: ChartColumn },
 ];
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CreditCard, HandCoins, Info, Landmark, TrendingUp } from "lucide-react";
+import { CreditCard, HandCoins, Landmark, TrendingUp } from "lucide-react";
 import { z } from "zod";
 import { AccountsOverview } from "@/components/dashboard/accounts-overview";
 import { CashFlowChart } from "@/components/dashboard/cash-flow-chart";
@@ -10,6 +10,7 @@ import { RecentTransactions } from "@/components/dashboard/recent-transactions";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { UpcomingPayments } from "@/components/dashboard/upcoming-payments";
 import { Money } from "@/components/money";
+import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PERIOD_LABELS } from "@/lib/finance/calculations";
@@ -241,15 +242,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </CardContent>
         </Card>
       </div>
-    </div>
-  );
-}
-
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/8 px-4 py-3 text-sm">
-      <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-      <p>{children}</p>
     </div>
   );
 }

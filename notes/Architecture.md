@@ -2,7 +2,7 @@
 title: Architecture
 tags: [bytewollf, architecture]
 status: active
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Architecture
@@ -29,6 +29,7 @@ write code within it, see [[Conventions]]. Back to [[_index]].
 
 ```
 prisma/                 schema.prisma + migrations/ (committed)
+.github/workflows/      ci.yml: checks on every push to main and pull request
 prisma.config.ts        Prisma CLI config; migrations use DATABASE_URL_UNPOOLED if set
 next.config.ts          Cache Components + security headers (CSP, HSTS, …)
 src/
@@ -36,7 +37,7 @@ src/
   app/
     (auth)/             /sign-in (+ demo sign-in action); /sign-up only redirects to /sign-in
     (app)/              Signed-in pages: dashboard, accounts, transactions, recurring,
-                        loans, reports, settings, oauth-return
+                        loans, affordability, reports, settings, oauth-return
                         layout.tsx = sidebar + header shell; each page has loading.tsx
                         <feature>/actions.ts = Server Actions for that feature
     api/auth/[...all]/  Better Auth endpoints
@@ -46,7 +47,7 @@ src/
   components/
     ui/                 shadcn primitives (no business logic)
     layout/             Sidebar, header, user menu, skeletons, page-loading
-    <feature>/          dashboard, accounts, transactions, recurring, loans, reports, settings, auth
+    <feature>/          dashboard, accounts, transactions, recurring, loans, affordability, reports, settings, auth
     brand.tsx           Wolf logo (inline SVG)
     coming-soon.tsx     Placeholder for unbuilt sections (re-added 2026-12-14; not used by any page yet)
   inngest/              client.ts (client + typed events), functions.ts (jobs)
@@ -63,7 +64,9 @@ src/
                         webhook-verify (pure), webhook-plan (pure), webhooks
     finance/            types, calculations, categories, accounts, transactions,
                         recurring-detection (pure) + recurring, debts, payoff (pure),
-                        reports (pure) + report-data, dashboard, sample-data
+                        reports (pure) + report-data, dashboard, sample-data,
+                        income (pure), affordability (pure) + affordability-data,
+                        home-market-data (state figures)
 scripts/                tsx test scripts and Plaid/Sandbox utilities
 docs/                   Phase guides + screenshots
 notes/                  This vault — source of truth
@@ -159,6 +162,9 @@ Every financial model has `userId` with `onDelete: Cascade`. Migrations so far: 
   counted transactions ([[Decisions#D8 — Own recurring detection instead of Plaid's recurring endpoint]]).
 - **Debts:** `liabilityDetails()` normalises Plaid's five liability shapes. `payoff.ts` does
   avalanche/snowball math (pure).
+- **Affordability:** `getAffordabilityData(userId)` averages 12 months of take-home income on the
+  server (`income.ts`, pure). `affordability.ts` (pure) then runs in the browser on that number
+  and what the user types. Nothing is saved ([[Decisions#D28 — Affordability uses real take-home income]]).
 - **Reports:** `getReportData(userId, range)`. `reports.ts` is pure (cash flow with coverage,
   period comparison, category trends, balance history rebuilt backwards from snapshots).
   The browser only receives finished numbers.

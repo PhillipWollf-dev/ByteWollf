@@ -5,6 +5,7 @@ import { getDebts } from "@/lib/finance/debts";
 import { getRecurringItems } from "@/lib/finance/recurring";
 import { getTransactionsSince } from "@/lib/finance/transactions";
 import {
+  addManualDebts,
   cashFlowSeries,
   largestExpenses,
   periodRange,
@@ -12,8 +13,6 @@ import {
   summarizeBalances,
   summarizeCashFlow,
   summarizeRecurring,
-  sumMoney,
-  type BalanceSummary,
   upcomingPayments,
 } from "@/lib/finance/calculations";
 import { getSampleDataset } from "@/lib/finance/sample-data";
@@ -85,7 +84,7 @@ export async function getDashboardData(userId: string, period: Period) {
     range,
     accounts,
     accountLabels,
-    balances: withManualDebts(summarizeBalances(accounts), isLive ? debts : []),
+    balances: addManualDebts(summarizeBalances(accounts), isLive ? debts : []),
     cashFlow: summarizeCashFlow(transactions, range),
     cashFlowSeries: cashFlowSeries(transactions, period, today),
     categories: spendingByCategory(transactions, range),
@@ -94,25 +93,6 @@ export async function getDashboardData(userId: string, period: Period) {
     upcoming: upcomingPayments(recurring, today),
     recurringTotals: summarizeRecurring(recurring),
     loans,
-  };
-}
-
-/**
- * Debts the user added by hand have no bank account, so the account-based
- * totals don't include them. Add them to debt and take them off net worth.
- */
-function withManualDebts(balances: BalanceSummary, debts: Awaited<ReturnType<typeof getDebts>>): BalanceSummary {
-  const manual = debts.filter((d) => d.source === "MANUAL" && d.balance > 0);
-  if (manual.length === 0) return balances;
-  const cards = sumMoney(manual.filter((d) => d.isRevolving).map((d) => d.balance));
-  const loans = sumMoney(manual.filter((d) => !d.isRevolving).map((d) => d.balance));
-  const liabilities = sumMoney([balances.liabilities, cards, loans]);
-  return {
-    ...balances,
-    creditCardDebt: sumMoney([balances.creditCardDebt, cards]),
-    loanDebt: sumMoney([balances.loanDebt, loans]),
-    liabilities,
-    netWorth: sumMoney([balances.assets, -liabilities]),
   };
 }
 

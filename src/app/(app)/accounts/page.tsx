@@ -7,7 +7,8 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { env } from "@/lib/env";
 import { getUserAccounts } from "@/lib/finance/accounts";
-import { summarizeBalances } from "@/lib/finance/calculations";
+import { addManualDebts, summarizeBalances } from "@/lib/finance/calculations";
+import { getDebts } from "@/lib/finance/debts";
 import { plural, formatCurrency } from "@/lib/format";
 import { missingPlaidConfig } from "@/lib/plaid/client";
 import { getConnections } from "@/lib/plaid/items";
@@ -19,11 +20,19 @@ export const metadata: Metadata = { title: "Accounts" };
 export default async function AccountsPage() {
   const user = await requireUser();
   const missing = missingPlaidConfig();
-  const [connections, accounts] = await Promise.all([getConnections(user.id), getUserAccounts(user.id)]);
+  const [connections, accounts, debts] = await Promise.all([
+    getConnections(user.id),
+    getUserAccounts(user.id),
+    getDebts(user.id),
+  ]);
   const isDemo = isDemoUser(user);
   // The read-only demo account never connects banks (D25).
   const canConnect = missing.length === 0 && !isDemo;
-  const totals = summarizeBalances(accounts);
+  const bankTotals = summarizeBalances(accounts);
+  // Debts added by hand count too, so net worth matches the dashboard and reports.
+  const totals = addManualDebts(bankTotals, debts);
+  const addedByHand = (total: number, fromBanks: number) =>
+    total > fromBanks ? `Includes ${formatCurrency(total - fromBanks)} added by hand` : null;
   const excludedCount = connections.reduce(
     (n, c) => n + c.accounts.filter((a) => a.isHidden || a.closedAt !== null).length,
     0,
@@ -100,14 +109,17 @@ export default async function AccountsPage() {
             amount={totals.creditCardDebt}
             icon={CreditCard}
             tone="negative"
-            footnote={plural(accounts.filter((a) => a.type === "CREDIT").length, "card")}
+            footnote={
+              addedByHand(totals.creditCardDebt, bankTotals.creditCardDebt) ??
+              plural(accounts.filter((a) => a.type === "CREDIT").length, "card")
+            }
           />
           <StatCard
             label="Loans"
             amount={totals.loanDebt}
             icon={HandCoins}
             tone="negative"
-            footnote="Mortgage, auto, student and other loans"
+            footnote={addedByHand(totals.loanDebt, bankTotals.loanDebt) ?? "Mortgage, auto, student and other loans"}
           />
         </section>
       )}

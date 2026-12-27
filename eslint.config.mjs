@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Obsidian plugins (git-ignored, so they only exist on the owner's machine).
+    ".obsidian/**",
   ]),
 ]);
 

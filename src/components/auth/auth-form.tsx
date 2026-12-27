@@ -61,7 +61,8 @@ export function AuthForm() {
 
     if (error) {
       setPending(false);
-      // Keep sign-in errors generic so we don't reveal which emails exist.
+      // Keep sign-in errors generic so we don't reveal which emails exist. A server
+      // failure says nothing about the account, so it gets its own message.
       setFormError(
         error.status === 429
           ? "Too many attempts. Please wait a minute and try again."

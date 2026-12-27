@@ -1,159 +1,140 @@
-# ByteWollf — Personal Finance Tracker
+# ByteWollf
 
-A personal finance dashboard (balances, spending, recurring bills, debt) built with
-Next.js, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL + Prisma and Better Auth.
-Banks connect through Plaid (Sandbox for development); balances and transactions stay in
-sync, and you can search, filter and re-categorize every transaction. Recurring bills,
-subscriptions and paychecks are detected automatically, and loans and credit cards show
-their rates, payments and payoff dates, with a payoff planner. Reports chart cash flow,
-spending trends and net worth over any period. Background jobs (Inngest) and Plaid webhooks
-keep everything up to date without opening the app. Settings covers your profile, password,
-connected banks and full account deletion. The app ships with security headers, rate limits,
-encrypted tokens and a Vercel deployment guide. Without a connected bank the app shows
-sample data.
+[![CI](https://github.com/PhillipWollf-dev/ByteWollf/actions/workflows/ci.yml/badge.svg)](https://github.com/PhillipWollf-dev/ByteWollf/actions/workflows/ci.yml)
 
-![ByteWollf dashboard](docs/screenshots/dashboard-dark.png)
+A personal finance app that connects to your bank, keeps itself up to date in the background,
+and shows where your money goes: spending, recurring bills, debt payoff, net worth, and what
+home or car you can afford.
 
-> **New here?** Read [`docs/phase-1-guide.md`](docs/phase-1-guide.md) (setup, auth, dashboard)
-> then [`docs/phase-3-guide.md`](docs/phase-3-guide.md) (Plaid, token encryption),
-> [`docs/phase-4-guide.md`](docs/phase-4-guide.md) (balance sync, reconnecting, hiding accounts),
-> [`docs/phase-5-guide.md`](docs/phase-5-guide.md) (transaction sync, categories, search & filters),
-> [`docs/phase-6-guide.md`](docs/phase-6-guide.md) (recurring detection, manual bills),
-> [`docs/phase-7-guide.md`](docs/phase-7-guide.md) (loans & debt, Plaid Liabilities, payoff planner),
-> [`docs/phase-8-guide.md`](docs/phase-8-guide.md) (reports, balance history, net worth over time),
-> [`docs/phase-9-guide.md`](docs/phase-9-guide.md) (background sync with Inngest, Plaid webhooks) and
-> [`docs/phase-10-guide.md`](docs/phase-10-guide.md) (security review, Settings, **deploying to Vercel**).
+<!-- Live demo: add the link here once the app is deployed. -->
 
-## Quick start
+![ByteWollf dashboard with balances, monthly income and spending, and upcoming bills](docs/screenshots/dashboard-dark.png)
 
-Requirements: **Node.js 22+**, **npm 10+**, and **PostgreSQL 16** (via Docker or a local install).
+**Built with** Next.js 16 · React 19 · TypeScript · PostgreSQL · Prisma 7 · Better Auth · Plaid ·
+Inngest · Tailwind CSS 4
 
-```bash
-# 1. Install dependencies (also generates the Prisma client)
-npm install
+| | |
+| --- | --- |
+| ![Reports page with twelve months of cash flow](docs/screenshots/reports.png) | ![Loans page with a debt payoff planner](docs/screenshots/loans.png) |
+| ![Recurring bills found automatically](docs/screenshots/recurring.png) | ![Affordability page based on take-home income](docs/screenshots/affordability.png) |
 
-# 2. Create your local env file, then fill in the secrets it lists
-cp .env.example .env
-openssl rand -base64 32   # paste into BETTER_AUTH_SECRET, run again for TOKEN_ENCRYPTION_KEY
-# add PLAID_CLIENT_ID and your Sandbox PLAID_SECRET from dashboard.plaid.com
+<sub>Every name and number in the screenshots is sample data.</sub>
 
-# 3. Start Postgres (skip if you run Postgres yourself)
-docker compose up -d
+## What it does
 
-# 4. Create the database tables
-npm run db:migrate
+- **Connects banks** through Plaid, and walks you through reconnecting when a login expires.
+- **Stays current** with webhooks and a scheduled sync, even when nobody has the app open.
+- **Finds recurring bills and paychecks** in your transactions and predicts the next date.
+- **Plans debt payoff**, comparing the avalanche and snowball methods and the effect of paying extra.
+- **Reports** cash flow, spending trends and net worth over any period.
+- **Estimates the home and car you can afford** from the income that actually reached your account.
 
-# 5. Run the app
-npm run dev
+## How it works
 
-# 6. (Optional) In a second terminal: background jobs (scheduled sync, webhooks)
-npm run inngest:dev        # dashboard at http://localhost:8288
+```mermaid
+flowchart LR
+  Bank[Plaid] -- signed webhook --> Hook[Webhook route]
+  Cron[Every 6 hours] --> Queue[Inngest job queue]
+  Hook -- verified --> Queue
+  Queue -- one sync at a time per bank --> Sync[Sync job]
+  Sync -- fetch changes since cursor --> Bank
+  Sync --> DB[(PostgreSQL)]
+  Browser -- session cookie --> App[Server Components and Actions]
+  App -- queries scoped to the user --> DB
 ```
 
-Create your account (public sign-up is off; this is a personal app):
+## Problems worth a look
+
+**Syncing without losing or repeating transactions.** Plaid sends changes in pages. The sync
+collects every page first, then writes the changes and the new cursor in one database
+transaction. If anything fails, nothing is saved and the next run starts from the old cursor.
+Jobs run one at a time per bank, and a burst of webhooks becomes a single sync.
+[`transactions.ts`](src/lib/plaid/transactions.ts) · [`functions.ts`](src/inngest/functions.ts)
+
+**Trusting a public endpoint.** Anyone can send a request to the webhook URL, so nothing runs
+until the request is proven to come from Plaid: an ES256 signature, issued in the last five
+minutes, with a hash that matches the exact body received.
+[`webhook-verify.ts`](src/lib/plaid/webhook-verify.ts)
+
+**Protecting bank access.** Plaid access tokens are encrypted with AES-256-GCM before they are
+stored, and never reach the browser. Every page and action checks the session itself, and every
+query is limited to that user. Deleting an account revokes bank access at Plaid first, and stops
+if that fails. [`crypto.ts`](src/lib/crypto.ts) · [`session.ts`](src/lib/session.ts)
+
+**Counting money once.** Paying a $900 card bill isn't $900 of new spending: the purchases were
+already counted. Each transaction is classed as income, expense or transfer, so moving money
+between your own accounts doesn't distort the totals.
+[`categories.ts`](src/lib/finance/categories.ts)
+
+**Finding recurring bills.** Bank descriptions change from month to month, so payments are
+grouped by a cleaned-up merchant name, then matched on timing and amount. It is plain, tested
+code that works on any list of transactions, not a paid API.
+[`recurring-detection.ts`](src/lib/finance/recurring-detection.ts)
+
+The reasoning and trade-offs behind these choices are in the [decision log](notes/Decisions.md).
+
+## Tests
+
+Financial calculations are pure functions, separate from the database and the UI.
+
+- `npm run test:unit` runs about 150 checks on recurring detection, debt payoff, reports,
+  webhook verification and affordability.
+- `npm run test:plaid` runs about 115 more against Plaid's Sandbox and a real database, including
+  that one user can't read or change another user's data. It needs Sandbox keys, so it's run by hand.
+- [CI](.github/workflows/ci.yml) runs lint, type checking, the unit tests, every migration
+  on an empty database, and a production build.
+
+## Run it locally
+
+You need Node.js 22 or newer and Docker.
+
+```bash
+npm install
+cp .env.example .env        # then set BETTER_AUTH_SECRET: openssl rand -base64 32
+docker compose up -d        # PostgreSQL
+npm run db:deploy           # create the tables
+npm run dev                 # http://localhost:3000
+```
+
+Open the app and click **Explore with sample data** for a read-only tour. No account or Plaid
+keys are needed.
+
+**To use it yourself:** public sign-up is off because this is a personal app, so create your
+login from the terminal, then sign in:
 
 ```bash
 npm run create-owner -- you@example.com "Your Name"
 ```
 
-Open <http://localhost:3000> and sign in, or click **Explore with sample data** for the
-read-only demo.
-To try Plaid, open **Accounts → Connect a bank**, pick *First Platypus Bank* and sign in
-with `user_transactions_dynamic` and any password (lots of realistic transactions), or
-`user_good` / `pass_good`. Use `1234` if asked for a code.
+**To connect a test bank:** add free Sandbox keys from [dashboard.plaid.com](https://dashboard.plaid.com)
+and a `TOKEN_ENCRYPTION_KEY` (also `openssl rand -base64 32`) to `.env`. Then go to
+**Accounts → Connect a bank**, pick *First Platypus Bank*, and sign in as
+`user_transactions_dynamic` with any password.
 
-## Scripts
+**To run the background jobs:** start `npm run inngest:dev` in a second terminal.
 
-| Command              | What it does                                              |
-| -------------------- | --------------------------------------------------------- |
-| `npm run dev`        | Development server with hot reload                        |
-| `npm run build`      | Generate Prisma client + production build                 |
-| `npm run vercel-build` | What Vercel runs: build + apply database migrations     |
-| `npm start`          | Run the production build                                  |
-| `npm run lint`       | ESLint                                                    |
-| `npm run typecheck`  | TypeScript, no output                                     |
-| `npm run db:migrate` | Create/apply migrations after editing `schema.prisma`     |
-| `npm run db:deploy`  | Apply existing migrations (production / CI)               |
-| `npm run db:studio`  | Browse the database in Prisma Studio                      |
-| `npm run create-owner -- <email> "<name>"` | Create your account (sign-up is off) |
-| `npm run test:plaid` | End-to-end check of the Plaid flow against Sandbox        |
-| `npm run inngest:dev` | Inngest Dev Server: runs the background jobs locally (next to `npm run dev`) |
-| `npm run test:unit`  | All unit tests (recurring, payoff, reports, webhooks)     |
-| `npm run test:recurring` | Unit tests for recurring detection (no database needed) |
-| `npm run test:payoff` | Unit tests for the debt payoff math                       |
-| `npm run test:reports` | Unit tests for the report calculations                  |
-| `npm run test:webhooks` | Unit tests for webhook signature checks and handling   |
-| `npm run plaid:set-webhook` | Point already-connected banks at `PLAID_WEBHOOK_URL` |
-| `npm run sandbox:reset-login` | Sandbox only: expire a bank login to test Reconnect |
+<details>
+<summary>All scripts</summary>
 
-## Project structure
+| Command | What it does |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Development server, production build, run the build |
+| `npm run lint` / `typecheck` | ESLint, TypeScript |
+| `npm run test:unit` | All unit tests. One suite: `test:recurring`, `test:payoff`, `test:reports`, `test:webhooks`, `test:affordability` |
+| `npm run test:plaid` | End-to-end checks against Plaid Sandbox |
+| `npm run create-owner -- <email> "<name>"` | Create your login (public sign-up is off) |
+| `npm run db:migrate` | Create and apply a migration after editing `schema.prisma` |
+| `npm run db:deploy` / `db:studio` | Apply existing migrations, browse the database |
+| `npm run inngest:dev` | Run background jobs locally (dashboard on port 8288) |
+| `npm run plaid:set-webhook` | Point connected banks at `PLAID_WEBHOOK_URL` |
+| `npm run sandbox:reset-login` / `sandbox:fire-webhook` | Sandbox only: expire a bank login, send a test webhook |
+| `npm run vercel-build` | What Vercel runs: migrations, then build |
 
-```
-prisma/
-  schema.prisma            Database models (auth + financial data)
-  migrations/              SQL migrations, committed to git
-prisma.config.ts           Prisma CLI config (schema path, DATABASE_URL / DATABASE_URL_UNPOOLED)
-next.config.ts             Next.js config + security headers (CSP, HSTS, …)
-src/
-  proxy.ts                 Fast redirect of signed-out visitors (Next.js "proxy", formerly middleware)
-  app/
-    layout.tsx             Root: fonts, theme, toasts
-    (auth)/                Signed-out pages: /sign-in (+ demo sign-in)
-    (app)/                 Signed-in pages; each page verifies the session (requireUser)
-      dashboard/           Overview (real data once a bank is connected)
-      accounts/            Connected banks; actions.ts = server actions for Plaid
-      transactions/        Search, filters, re-categorize; actions.ts = category server action
-      recurring/           Detected + manual bills and income; actions.ts = edit/hide/add
-      loans/               Debts, payoff planner; actions.ts = add/edit/delete debts
-      reports/             Cash flow, spending trends, net worth & balance history
-      settings/            Profile, password, connected banks, sessions, delete account
-      oauth-return/        Where OAuth banks send you back to finish Plaid Link
-    api/auth/[...all]/     Better Auth HTTP endpoints
-    api/inngest/           Endpoint Inngest calls to run background jobs (signed in production)
-    api/plaid/webhook/     Plaid webhooks (signature-verified)
-  components/
-    ui/                    shadcn/ui components (generated, editable)
-    layout/                Sidebar, header, user menu, theme toggle
-    dashboard/             Dashboard widgets
-    accounts/              Connect/Reconnect (Plaid Link + OAuth resume), institution card, refresh, hide, disconnect
-    transactions/          Filter bar, transaction list, category picker, merchant logo
-    recurring/             Recurring list, add/edit dialog, item menu
-    loans/                 Debt list, add/edit dialog, payoff planner
-    reports/               Report charts (Recharts), range picker, report tables
-    auth/                  Sign-in form with the demo button
-    settings/              Profile, password and delete-account forms
-  inngest/                 Inngest client, events and background jobs (scheduled + per-bank sync)
-  lib/
-    env.ts                 Validated server environment variables
-    db.ts                  Prisma client singleton
-    auth.ts                Better Auth server config
-    auth-client.ts         Browser auth client
-    session.ts             getSession / requireUser (the authorization boundary)
-    crypto.ts              AES-256-GCM encryption for Plaid access tokens
-    plaid/                 Plaid client, errors, connect/disconnect, account, transaction and
-                           liabilities sync, background sync, webhook verification & handling
-    finance/               Types, calculations, categories, accounts, transactions, recurring
-                           (+ recurring-detection.ts, pure), debts, payoff.ts (pure),
-                           reports.ts (pure) + report-data.ts, sample data, dashboard loader
-  generated/prisma/        Generated Prisma client (git-ignored)
-scripts/
-  test-plaid-flow.ts       Sandbox integration test (npm run test:plaid)
-  test-recurring.ts        Recurring detection unit tests (npm run test:recurring)
-  test-payoff.ts           Payoff math unit tests (npm run test:payoff)
-  test-reports.ts          Report calculation unit tests (npm run test:reports)
-  test-webhooks.ts         Webhook verification unit tests (npm run test:webhooks)
-  plaid-set-webhook.ts     Set PLAID_WEBHOOK_URL on existing connections
-  sandbox-reset-login.ts   Simulate an expired bank login (Sandbox only)
-```
+</details>
 
-## Roadmap
+## More documentation
 
-- [x] **Phase 1–2** — Project setup, database, authentication, navigation, dashboard with sample data
-- [x] **Phase 3** — Plaid Link + encrypted access tokens
-- [x] **Phase 4** — Account & balance sync, reconnect, hide accounts
-- [x] **Phase 5** — Transactions sync, search, filters & categories
-- [x] **Phase 6** — Recurring bills, subscriptions & income
-- [x] **Phase 7** — Loans & debt, Plaid Liabilities, payoff planner
-- [x] **Phase 8** — Reports: cash flow, spending trends, net worth & balance history
-- [x] **Phase 9** — Background sync (Inngest) & Plaid webhooks; new wolf logo
-- [x] **Phase 10** — Security review, complete Settings (incl. account deletion), security headers, OAuth banks, deployment guide
+- [Architecture](notes/Architecture.md): folders, request flow, data model, security layers
+- [Decisions](notes/Decisions.md): what was chosen, why, and what it costs
+- [Deployment guide](docs/phase-10-guide.md): Vercel, Neon and Inngest, with the security review
+- [Build guides](docs/): step-by-step notes from each phase, starting with [phase 1](docs/phase-1-guide.md)

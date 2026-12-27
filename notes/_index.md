@@ -22,6 +22,7 @@ through Plaid. It covers:
 - recurring bills, subscriptions and paychecks, detected automatically
 - loans and debt with a payoff planner
 - reports: cash flow, spending trends and net worth over time
+- what home and car you can afford on your real take-home income, by state
 - background sync, so data stays fresh without opening the app
 
 Stack: Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind 4 ·
@@ -32,10 +33,27 @@ Deploy target: Vercel + Neon + the Inngest integration.
 
 - **Personal app (2026-12-26):** sign-up is off. Visitors get a read-only demo with sample
   data ([[Decisions#D25 — Personal app: no sign-up, plus a read-only public demo]]). `test:plaid`:
-  117 pass / 0 fail. This change is not yet merged with the D:-only affordability work.
-
+  117 pass / 0 fail.
+- **The D:-only work is merged (2026-12-27):** affordability, CI, the recurring-bill fix and the
+  new README are now on `main` next to the demo and login change
+  ([[Decisions#D31 — The affordability branch is merged; its decisions are renumbered]]).
+- **Last verified (2026-12-27, after the merge):** lint, typecheck, unit tests, migrations on an
+  empty database, production build, `test:plaid` (117 pass / 0 fail), no secrets in browser
+  files, and a browser pass over every page as the demo user.
+- **`npm audit` reports 2 high (2026-12-27):** `mysql2`, which Prisma and Better Auth bring in. We
+  use PostgreSQL and never load it. The offered fix is Prisma 8, a breaking upgrade, so don't run
+  `npm audit fix --force`; plan that upgrade separately.
 - **All 10 build phases are complete.** See [[Roadmap]].
-- **Last verified (Phase 10):** typecheck, lint and all unit-test suites pass;
+- **Added after Phase 10:** an affordability calculator at `/affordability`, ported from
+  FinApp ([[Decisions#D27 — Affordability calculator ported from FinApp]]),
+  based on take-home income from the last 12 months
+  ([[Decisions#D28 — Affordability uses real take-home income]]).
+  Verified 2026-12-16: unit tests, typecheck, lint on `src` and `scripts`, production build,
+  and a browser check in light and dark at desktop and phone widths. `test:plaid` was not
+  re-run, because no Plaid or database code changed.
+- **CI added 2026-12-16** ([[Decisions#D29 — CI on GitHub Actions; README written for a quick reader]]).
+  It runs on GitHub on every push to `main`.
+- **Verified in Phase 10:** typecheck, lint and all unit-test suites pass;
   `test:plaid` is 116 pass / 0 fail against Sandbox; the production build passes, with no
   secrets in client bundles; `npm audit` reports 0 vulnerabilities.
 - **Plaid environment:** Sandbox only. No real bank has been connected yet.
@@ -60,12 +78,6 @@ Deploy target: Vercel + Neon + the Inngest integration.
   **`D:\Everything Programming\finance-tracker\finance-tracker`** (Postgres in Docker; Obsidian
   with the Obsidian Git plugin). `C:\dev\finance-tracker\finance-tracker` is an old copy, being
   retired.
-- **Not on GitHub yet (as of 2026-12-27):** the D: folder has an *affordability* feature
-  (`src/app/(app)/affordability/`, `src/components/affordability/`, `src/lib/finance/affordability*.ts`,
-  `home-market-data.ts`, `income.ts`, `src/components/notice.tsx`, `scripts/test-affordability.ts`)
-  and a CI workflow (`.github/workflows/ci.yml`). Neither has been reviewed or documented in
-  these notes yet. D: also still has the pre-D23 commit ids, so it must be synced with
-  `git rebase --onto`, **not** `git reset --hard`, or that work is lost.
 
 ## Notes
 
