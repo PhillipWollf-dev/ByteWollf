@@ -260,7 +260,8 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
 - **What:** every commit is authored and committed as the owner. Commit messages and PRs carry
   no co-author, session or tool attribution lines.
 - **Why:** the owner's request. Two earlier notes commits carried another author name. Their
-  history was rewritten on 2026-12-22 (new ids `3928aec`, `9030ffb`) and force-pushed to `main`.
+  history was rewritten on 2026-12-22 and force-pushed to `main`.
+  Later wording fixes (2026-12-30) changed the ids again, so these notes don't list any.
 - **Trade-off:** rewriting `main` changed the ids of those commits and of the owner's
   `vault: notes update` commit after them, so existing clones had to be reset to `origin/main`.
 
