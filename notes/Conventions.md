@@ -166,9 +166,9 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 - Delivery: after finishing work, send a full-project zip ([[Decisions#D21 — Delivery as full-project zips]]),
   unless the work is pushed to GitHub and the owner prefers that.
 - Commits: `Phase N: <summary>` for phase work, otherwise an imperative summary.
-- **Commits are authored as the owner** (Phillip Wollf). Don't add `Co-Authored-By: Claude`,
-  `Claude-Session` or any other AI attribution to commits or pull requests
-  ([[Decisions#D23 — No AI attribution in the repo history]]).
+- **Commits are authored as the owner** (Phillip Wollf). Don't add co-author, session or
+  tool attribution lines to commits or pull requests
+  ([[Decisions#D23 — Commits carry only the owner's name]]).
   A settings file on the owner's computer turns the lines off; a fresh clone doesn't have it, so
   check commit messages before pushing.
   Commit email: the owner's Gmail, which must also be added to the `PhillipWollf-dev`

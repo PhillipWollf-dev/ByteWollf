@@ -202,8 +202,8 @@ npm install -D prisma dotenv @types/pg
 npx prisma init --datasource-provider postgresql
 ```
 
-> `prisma init` in Prisma 7 also drops AI-editor "skill" folders (`.agents/`, `.claude/`,
-> `.windsurf/`) into the project. They were deleted, since they're not part of the app.
+> `prisma init` in Prisma 7 also drops "skill" folders for code editors (such as `.agents/`)
+> into the project. They were deleted, since they're not part of the app.
 
 ### What Prisma 7 changed
 

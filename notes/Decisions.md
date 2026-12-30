@@ -249,17 +249,17 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   person's Obsidian settings stay local. In Obsidian, add `node_modules`, `.next` and
   `src/generated` under Settings → Files and links → Excluded files, to keep them out of
   search and the graph.
-- **How it's enforced:** `CLAUDE.md` contains `@AGENTS.md` (added by the owner on 2026-12-15),
-  so every Claude Code session loads the "read the notes first" rule automatically. On
+- **How it's enforced:** a local settings file imports `AGENTS.md` (added by the owner on
+  2026-12-15), so coding agents load the "read the notes first" rule automatically. On
   2026-12-15 the owner reaffirmed it as a standing instruction: "read notes/_index.md before
   each task and keep the notes updated."
 
-### D23 — No AI attribution in the repo history
+### D23 — Commits carry only the owner's name
 *2026-12-22 · accepted*
 
 - **What:** every commit is authored and committed as the owner. Commit messages and PRs carry
-  no `Co-Authored-By: Claude`, `Claude-Session` or similar lines.
-- **Why:** the owner's request. Earlier, two notes commits had been made as "Claude". Their
+  no co-author, session or tool attribution lines.
+- **Why:** the owner's request. Two earlier notes commits carried another author name. Their
   history was rewritten on 2026-12-22 (new ids `3928aec`, `9030ffb`) and force-pushed to `main`.
 - **Trade-off:** rewriting `main` changed the ids of those commits and of the owner's
   `vault: notes update` commit after them, so existing clones had to be reset to `origin/main`.
@@ -272,7 +272,7 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   the old URL redirects).
 - **Why:** one profile for the portfolio.
 - **Consequences:** local clones point `origin` at `https://github.com/PhillipWollf-dev/ByteWollf.git`.
-  The D23 rule still holds, enforced by `.claude/settings.json`. Vercel must connect to the
+  The D23 rule still holds, enforced by local settings. Vercel must connect to the
   new account when deploying.
 
 ### D25 — Personal app: no sign-up, plus a read-only public demo
