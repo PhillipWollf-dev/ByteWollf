@@ -171,6 +171,10 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
   ([[Decisions#D23 — Commits carry only the owner's name]]).
   A settings file on the owner's computer turns the lines off; a fresh clone doesn't have it, so
   check commit messages before pushing.
+  Standing rule from the owner (2026-12-30), for every repo:
+  - Commit messages, branch names, folder names and pull requests describe the change itself.
+    They never name or hint at the tools used to write it.
+  - Check before each push: `git log origin/main..HEAD --format="%h %an %cn %B"`.
   Commit email: the owner's Gmail, which must also be added to the `PhillipWollf-dev`
   account so commits link to it.
 
