@@ -2,7 +2,7 @@
 title: Conventions
 tags: [bytewollf, conventions, workflow]
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Conventions
@@ -14,7 +14,7 @@ How code is written and work is done in ByteWollf. Back to [[_index]] · see als
 
 - Read [[_index]], then the relevant note.
 - **This is Next.js 16** with breaking changes. Read the relevant guide in
-  `node_modules/next/dist/docs/` before using a Next.js API (this is also in `AGENTS.md`).
+  `node_modules/next/dist/docs/` before using a Next.js API.
   For Prisma 7, Better Auth 1.7, Plaid SDK v52 and Inngest 4, check the installed package's
   types and docs rather than memory.
 
@@ -169,7 +169,8 @@ export async function doThingAction(input: unknown): Promise<ActionResult<T>> {
 - **Commits are authored as the owner** (Phillip Wollf). Don't add `Co-Authored-By: Claude`,
   `Claude-Session` or any other AI attribution to commits or pull requests
   ([[Decisions#D23 — No AI attribution in the repo history]]).
-  `.claude/settings.json` sets `attribution` to empty strings so Claude Code adds none.
+  A settings file on the owner's computer turns the lines off; a fresh clone doesn't have it, so
+  check commit messages before pushing.
   Commit email: the owner's Gmail, which must also be added to the `PhillipWollf-dev`
   account so commits link to it.
 

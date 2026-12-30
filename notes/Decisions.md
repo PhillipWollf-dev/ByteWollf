@@ -2,7 +2,7 @@
 title: Decisions
 tags: [bytewollf, decisions, adr]
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Decisions
@@ -401,3 +401,12 @@ Back to [[_index]] · related: [[Architecture]] · [[Roadmap]]
   `DEMO_READ_ONLY` check. Add one if it ever saves the inputs.
 - **Accounts page:** keeps both changes: the demo can't connect banks (D25), and debts added by
   hand count in net worth.
+
+### D32 — Local tool settings stay out of the repo
+*2026-12-30 · accepted · changes how D22 and D23 are enforced*
+
+- **What:** editor and tool settings are git-ignored: every dot-folder at the top level except
+  `.github`, and every top-level Markdown file except the README.
+- **Why:** the owner's request. The app doesn't use them, and people who clone it don't need them.
+- **Trade-off:** a fresh clone doesn't load the working rules automatically. They are written in
+  [[Conventions]], and [[_index]] is still the place to start.

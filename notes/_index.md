@@ -2,7 +2,7 @@
 title: ByteWollf — project index
 tags: [bytewollf, index, moc]
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # ByteWollf — project index
@@ -101,7 +101,8 @@ Deploy target: Vercel + Neon + the Inngest integration.
   - [Phase 8: reports](../docs/phase-8-guide.md)
   - [Phase 9: background sync, webhooks](../docs/phase-9-guide.md)
   - [Phase 10: security review, Settings, deployment](../docs/phase-10-guide.md)
-- `AGENTS.md`: rules for AI coding agents, including "read these notes first".
+- Local tool settings aren't in the repo ([[Decisions#D32 — Local tool settings stay out of the repo]]).
+  How we work is written in [[Conventions]].
 
 > The phase guides are snapshots from when each phase shipped. Where a guide and these notes
 > disagree, **the notes win**. For example, the Phase 1 guide says the `(app)` layout verifies

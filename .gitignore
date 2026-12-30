@@ -42,7 +42,11 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
-.obsidian/
 
-# Visual Studio
-.vs/
+# Local editor and tool settings. Only .github is part of the project.
+/.*/
+!/.github/
+
+# The README is the only document at the top level; the rest live in docs/ and notes/
+/*.md
+!/README.md
